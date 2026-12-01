@@ -1,5 +1,15 @@
 # Orion GB changelog
 
+## 1.4.1
+- CHANGED: terraforming now climbs the whole ladder one step at a time: Lava and Ice -> Barren -> Desert -> Ocean -> Terran
+  (before, Desert jumped straight to Terran and Ocean never improved). Each step still needs the ATMOS GEN module and ECO production,
+  and each one makes the world a better place to live (more food). The planet's picture changes with its type, so a world visibly matures
+  as it is terraformed.
+- NEW: the turn report says when a world climbs a step ("<NAME> NOW DESERT").
+
+## 1.4 dev3
+- FIXED: a fleet the guest made in the same turn as one the host made (both take the lowest free slot) was dropped by the host. It now goes into the next free slot.
+
 ## 1.4 dev2
 - FIXED (important): the host never applied the guest's planet changes and a compiler bug scribbled a planet record over
   memory next to the text settings, which made all text vanish on the host after the first turn. dev1 host was broken.

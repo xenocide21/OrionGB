@@ -29,7 +29,8 @@
 
 static const uint8_t mineral_mult[4] = { 5, 10, 15, 20 };                 /* x0.1 */
 static const uint8_t nat_food[NUM_PTYPES] = { 120, 110, 70, 50, 40, 30 };   /* % of what the colony eats */
-static const uint8_t next_ptype[NUM_PTYPES] = { PT_TERRAN, PT_OCEAN, PT_TERRAN, PT_BARREN, PT_DESERT, PT_BARREN };
+/* terraforming climbs one step at a time: lava/ice -> barren -> desert -> ocean -> terran (indexed by the current type) */
+static const uint8_t next_ptype[NUM_PTYPES] = { PT_TERRAN, PT_TERRAN, PT_OCEAN, PT_BARREN, PT_DESERT, PT_BARREN };
 
 static uint16_t food_pool[NUM_RACES];     /* surplus food available to starving colonies this turn */
 static uint16_t food_carry[NUM_RACES];    /* eco-bar food grown for next turn's pool */
@@ -499,7 +500,10 @@ static void tick_planet(uint8_t i)
             while (task && p->eprog >= tc) {
                 p->eprog = (uint16_t)(p->eprog - tc);
                 terra_apply(p, task);
-                if (o == g.player) { strcpy(ev_text, task == 1 ? "TERRAFORMED " : (task == 2 ? "CLIMATE: " : "SOIL ENRICHED ")); strncat(ev_text, sys_name[i], 7); }
+                if (o == g.player) {
+                    if (task == 2) { strcpy(ev_text, ""); strncat(ev_text, sys_name[i], 7); strcat(ev_text, " NOW "); strncat(ev_text, ptype_name[p->type], 6); }   /* the world has climbed a step: its picture changes too */
+                    else { strcpy(ev_text, task == 1 ? "TERRAFORMED " : "SOIL ENRICHED "); strncat(ev_text, sys_name[i], 7); }
+                }
                 task = terra_task(i, &tc);
             }
             if (!task) { eco = p->eprog; p->eprog = 0; }

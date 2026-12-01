@@ -6,9 +6,9 @@
 
 /* ---- Sizes ------------------------------------------------------------ */
 #ifdef GBC_BUILD
-#define VERSION_TXT "NON-COMM V1.4C DEV2"     /* Game Boy Color edition */
+#define VERSION_TXT "NON-COMM V1.4.1C"     /* Game Boy Color edition */
 #else
-#define VERSION_TXT "NON-COMMERCIAL V1.4"
+#define VERSION_TXT "NON-COMM V1.4.1"
 #endif
 
 #define MAX_SYSTEMS 48
