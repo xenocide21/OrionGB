@@ -459,7 +459,8 @@ uint8_t galaxy_update(uint8_t keys, uint8_t pressed) BANKED
                 ord.active = 0;
                 return SCR_FLEET;
             }
-            say("CAN'T GO THERE");
+            if (ord.active && fleet_eta(ord.fleet, g.sel, ord.cnt) && !fleets_free()) say("FLEETS FULL-SEND ALL");
+            else say("CAN'T GO THERE");
         }
         return SCR_STAY;
     }

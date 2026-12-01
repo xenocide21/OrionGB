@@ -422,7 +422,7 @@ static void spawn_ship(uint8_t sys, uint8_t type)
             return;
         }
     }
-    if (slot == 0xFF) { add_ship(o, sys, type); return; }
+    if (slot == 0xFF || !fleet_slot_ok(o)) { add_ship(o, sys, type); return; }
     {
         Fleet *f = &g.fleets[slot];
         memset(f, 0, sizeof *f);
@@ -601,6 +601,7 @@ void game_end_turn(void) BANKED
     char nm[20];
 
     g.turn++;
+    if (fleets_free() < 8) fleets_compact(0xFF);            /* keep fleet slots from running out in big empires */
     prog_n = 0; prog_total = 8;
     for (r = 0; r < NUM_RACES; r++) if (r != g.player && systems_owned(r)) prog_total++;
     turn_tick();

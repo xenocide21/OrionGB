@@ -1,5 +1,12 @@
 # Orion GB changelog
 
+## 1.4.2
+- FIXED: in big late-game empires fleets could not be sent ("CAN'T GO THERE"), even between your own worlds, and newly built ships could vanish.
+  The galaxy has 32 fleet slots shared by every empire; when they ran out a fleet could not be split and nothing new could appear.
+  Now: fleets that are in the same place doing the same thing are merged automatically when slots run low (before a split, before a ship
+  is built, and at the start of a turn), the computer empires always leave a few slots free for the players, and if the slots are still
+  full the galaxy screen says "FLEETS FULL-SEND ALL" (sending the whole fleet never needs a free slot). Saves are unchanged.
+
 ## 1.4.1
 - CHANGED: terraforming now climbs the whole ladder one step at a time: Lava and Ice -> Barren -> Desert -> Ocean -> Terran
   (before, Desert jumped straight to Terran and Ocean never improved). Each step still needs the ATMOS GEN module and ECO production,

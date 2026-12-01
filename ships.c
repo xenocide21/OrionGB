@@ -391,3 +391,49 @@ uint8_t fleet_armed(const Fleet *f) BANKED
     }
     return n;
 }
+
+/* All empires share MAX_FLEETS fleet slots. Free slots run out in big late-game empires (lots of planets, each with ships, plus fleets in
+ * transit), and then a fleet cannot be split and new ships have nowhere to appear. These two keep the slots healthy. */
+uint8_t fleets_free(void) BANKED
+{
+    uint8_t i, n = 0;
+    for (i = 0; i < MAX_FLEETS; i++) if (g.fleets[i].owner == NO_OWNER) n++;
+    return n;
+}
+
+/* Merge fleets of the same owner that are in the same place doing the same thing: idle ones at one system, and ones travelling from the
+ * same system to the same destination with the same arrival turn. Nothing is lost: they would stay together anyway. */
+void fleets_compact(uint8_t keep) BANKED     /* keep: a fleet index that must stay as it is (the one being split), or 0xFF */
+{
+    uint8_t i, j, t;
+    uint16_t s;
+    for (i = 0; i < MAX_FLEETS; i++) {
+        Fleet *a = &g.fleets[i];
+        if (a->owner == NO_OWNER || i == keep) continue;
+        for (j = (uint8_t)(i + 1); j < MAX_FLEETS; j++) {
+            Fleet *f = &g.fleets[j];
+            uint8_t na, nf;
+            if (j == keep) continue;
+            if (f->owner != a->owner || f->loc != a->loc || f->dest != a->dest || (a->dest != NO_DEST && f->eta != a->eta)) continue;
+            na = fleet_total(a);
+            nf = fleet_total(f);
+            for (t = 0; t < NUM_SHIPS; t++) if ((uint16_t)a->n[t] + f->n[t] > 99) break;
+            if (t < NUM_SHIPS) continue;                                   /* would overflow a design count: leave both */
+            if (na + nf) a->ammo = (uint8_t)(((uint16_t)a->ammo * na + (uint16_t)f->ammo * nf) / (na + nf));
+            for (t = 0; t < NUM_SHIPS; t++) a->n[t] = (uint8_t)(a->n[t] + f->n[t]);
+            s = (uint16_t)(a->cargo + f->cargo);
+            a->cargo = (s > 250) ? 250 : (uint8_t)s;
+            a->wound = (uint16_t)(a->wound + f->wound);
+            f->owner = NO_OWNER;
+        }
+    }
+}
+
+/* The computer empires never take the last few slots, so the human players can always split a fleet. */
+#define AI_SLOT_RESERVE 6
+uint8_t fleet_slot_ok(uint8_t owner) BANKED
+{
+    uint8_t n = fleets_free();
+    if (n && !is_human(owner)) return n > AI_SLOT_RESERVE;
+    return n != 0;
+}

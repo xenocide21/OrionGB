@@ -59,7 +59,13 @@ void add_ship(uint8_t owner, uint8_t sys, uint8_t type) BANKED
             return;
         }
     }
-    if (free_slot != 0xFF) {
+    if (free_slot == 0xFF || !fleet_slot_ok(owner)) {              /* no room: squeeze the fleets together and look again */
+        fleets_compact(0xFF);
+        free_slot = 0xFF;
+        for (i = 0; i < MAX_FLEETS; i++) if (g.fleets[i].owner == NO_OWNER) { free_slot = i; break; }
+        if (free_slot == 0xFF || !fleet_slot_ok(owner)) return;
+    }
+    {
         Fleet *f = &g.fleets[free_slot];
         memset(f, 0, sizeof *f);
         f->owner = owner;
@@ -197,7 +203,14 @@ uint8_t fleet_send(uint8_t fi, uint8_t dest, const uint8_t *cnt) BANKED
     for (i = 0; i < MAX_FLEETS; i++) {
         if (g.fleets[i].owner == NO_OWNER) { slot = i; break; }
     }
-    if (slot == 0xFF) return 0;
+    if (slot == 0xFF || !fleet_slot_ok(f->owner)) {                /* out of fleet slots: merge look-alike fleets and try again */
+        fleets_compact(fi);
+        slot = 0xFF;
+        for (i = 0; i < MAX_FLEETS; i++) {
+            if (g.fleets[i].owner == NO_OWNER) { slot = i; break; }
+        }
+        if (slot == 0xFF || !fleet_slot_ok(f->owner)) return 0;
+    }
     tot_hp = fleet_maxhp(f);
     nf = &g.fleets[slot];
     memset(nf, 0, sizeof *nf);

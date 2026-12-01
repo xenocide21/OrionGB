@@ -6,9 +6,9 @@
 
 /* ---- Sizes ------------------------------------------------------------ */
 #ifdef GBC_BUILD
-#define VERSION_TXT "NON-COMM V1.4.1C"     /* Game Boy Color edition */
+#define VERSION_TXT "NON-COMM V1.4.2C"     /* Game Boy Color edition */
 #else
-#define VERSION_TXT "NON-COMM V1.4.1"
+#define VERSION_TXT "NON-COMM V1.4.2"
 #endif
 
 #define MAX_SYSTEMS 48
@@ -454,6 +454,9 @@ uint8_t  do_colonize(uint8_t fi) BANKED;
 uint8_t  pop_load(uint8_t fi) BANKED;      /* returns tenths of pop moved */
 uint8_t  pop_unload(uint8_t fi) BANKED;
 void     merge_idle(uint8_t sys, uint8_t owner) BANKED;
+uint8_t  fleets_free(void) BANKED;                              /* unused fleet slots (shared by all empires) */
+void     fleets_compact(uint8_t keep) BANKED;                           /* merge fleets that are in the same place doing the same thing */
+uint8_t  fleet_slot_ok(uint8_t owner) BANKED;                   /* may this empire start another fleet? (the AIs leave a few slots free) */
 void     add_ship(uint8_t owner, uint8_t sys, uint8_t type) BANKED;   /* one ship joins the idle fleet at sys */
 void     move_fleets(void) BANKED;
 void     resolve_battles(void) BANKED;
