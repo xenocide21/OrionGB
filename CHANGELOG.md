@@ -1,3 +1,6 @@
+## 1.5.1
+- NEW: SCRAP SELECTED on the fleet order screen: pick how many ships of each design with < >, choose SCRAP SELECTED and press A twice. The ships are scrapped at one of your own worlds for half their build price in credits (up to a 9999 bank).
+
 # Orion GB changelog
 
 ## 1.5.0
