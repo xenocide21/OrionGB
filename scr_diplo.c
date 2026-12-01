@@ -29,7 +29,7 @@ static void draw_row(uint8_t i)
 
     fill(0, y, SCREEN_W, 1, T_BLANK, pal);
     if (i == sel) put_tile(1, y, '>' - 32, pal);
-    if (!((g.met >> r) & 1)) {
+    if (!((g.met >> r) & 1) && !human_peer(r)) {
         text(3, y, "UNKNOWN", i == sel ? PAL_HILITE : PAL_DIM);
         return;
     }
@@ -43,7 +43,7 @@ static void draw_detail(void)
     char b[24];
 
     text_w(0, 13, "", SCREEN_W, PAL_UI);       /* what you know about their quarrels */
-    for (k = 0; k < 2 && ((g.met >> r) & 1); k++) {
+    for (k = 0; k < 2 && ((g.met >> r) & 1) && !human_peer(r); k++) {
         for (x = 0; x < NUM_RACES; x++) {
             if (x == r || x == g.player || !((g.met >> x) & 1)) continue;
             if (g.arel[r][x] == (k ? REL_ALLIED : REL_WAR)) {
@@ -56,7 +56,7 @@ static void draw_detail(void)
         }
     }
 
-    if (!((g.met >> r) & 1)) {
+    if (!((g.met >> r) & 1) && !human_peer(r)) {
         uint8_t y;
         for (y = 10; y < 14; y++) text_w(0, y, "", SCREEN_W, PAL_UI);
         text(1, 10, "NO CONTACT YET.", PAL_DIM);
@@ -65,8 +65,8 @@ static void draw_detail(void)
         return;
     }
     for (x = 10; x < 13; x++) text_w(0, x, "", SCREEN_W, PAL_UI);
-    text(1, 10, "ATTITUDE", PAL_DIM);
-    bar(10, 10, 8, g.races[r].attitude, PAL_BLUE);
+    if (human_peer(r)) text(1, 10, "A HUMAN PLAYER", PAL_GOLD);
+    else { text(1, 10, "ATTITUDE", PAL_DIM); bar(10, 10, 8, g.races[r].attitude, PAL_BLUE); }
     text(1, 11, "SYSTEMS", PAL_DIM);
     fmt_u(b, systems_owned(r));
     text_w(9, 11, b, 3, PAL_UI);
@@ -128,11 +128,17 @@ uint8_t diplo_update(uint8_t keys, uint8_t pressed) BANKED
         return SCR_STAY;
     }
 
-    if ((pressed & (J_A | J_SELECT | J_START)) && !((g.met >> races[sel]) & 1)) {
+    if ((pressed & (J_A | J_SELECT | J_START)) && !((g.met >> races[sel]) & 1) && !human_peer(races[sel])) {
         message("NO CONTACT YET.", PAL_DIM);
         return SCR_STAY;
     }
     if (pressed & J_A) {
+        if (human_peer(races[sel])) {                 /* offers to the other player go out with this turn's orders */
+            if (rs->rel >= REL_PEACE) message("ALREADY AT PEACE.", PAL_DIM);
+            else if (ho_out.kind == HO_TRADE) message("ONE OFFER A TURN.", PAL_DIM);
+            else { ho_out.kind = HO_PEACE; message("PEACE OFFER SENT.", PAL_GREEN); }
+            return SCR_STAY;
+        }
         if (rs->rel >= REL_PEACE) {
             message("ALREADY AT PEACE.", PAL_DIM);
         } else if (rs->attitude + 3 * tfx(g.player, FX_DIPLO) >= PEACE_THRESHOLD) {
@@ -151,6 +157,11 @@ uint8_t diplo_update(uint8_t keys, uint8_t pressed) BANKED
         return SCR_TRADE;
     }
     if (pressed & J_SELECT) {
+        if (human_peer(races[sel])) {
+            if (rs->rel == REL_WAR) message("ALREADY AT WAR.", PAL_DIM);
+            else { ho_out.kind = HO_WAR; message("WAR AT TURN'S END!", PAL_RED); }
+            return SCR_STAY;
+        }
         if (rs->rel == REL_WAR) {
             message("ALREADY AT WAR.", PAL_DIM);
         } else {

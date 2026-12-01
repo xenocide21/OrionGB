@@ -498,9 +498,9 @@ static void ai_diplo(void)
     int16_t t, v;
     uint16_t h;
     for (a = 0; a < NUM_RACES; a++) {
-        if (a == g.player || !systems_owned(a)) continue;
+        if (is_human(a) || !systems_owned(a)) continue;
         for (b = (uint8_t)(a + 1); b < NUM_RACES; b++) {
-            if (b == g.player || !systems_owned(b)) continue;
+            if (is_human(b) || !systems_owned(b)) continue;
             rel = g.arel[a][b];
             t = (int16_t)(((uint16_t)ai_base[a] + ai_base[b]) / 2) + grudge(a, b);
             if (t < 0) t = 0;
@@ -528,15 +528,15 @@ static void ai_diplo(void)
         }
     }
     for (a = 0; a < NUM_RACES; a++) {                        /* allies are pulled into each other's wars */
-        if (a == g.player || !systems_owned(a)) continue;
+        if (is_human(a) || !systems_owned(a)) continue;
         for (b = 0; b < NUM_RACES; b++) {
             if (b == a || !systems_owned(b) || !at_war(a, b)) continue;
             for (c = 0; c < NUM_RACES; c++) {
-                if (c == a || c == b || c == g.player || !systems_owned(c)) continue;
+                if (c == a || c == b || is_human(c) || !systems_owned(c)) continue;
                 for (side = 0; side < 2; side++) {
                     x = side ? b : a;                         /* c's friend, and the enemy of that friend */
                     y = side ? a : b;
-                    if (x == g.player || g.arel[c][x] != REL_ALLIED || at_war(c, y)) continue;
+                    if (is_human(x) || g.arel[c][x] != REL_ALLIED || at_war(c, y)) continue;
                     if (y == g.player) {
                         if (g.races[c].attitude < 45 && g.races[c].rel != REL_WAR) {
                             g.races[c].rel = REL_WAR;
@@ -554,9 +554,9 @@ static void ai_trade(void)
 {
     uint8_t a, b, x, y;
     for (a = 0; a < NUM_RACES; a++) {
-        if (a == g.player) continue;
+        if (is_human(a)) continue;
         for (b = (uint8_t)(a + 1); b < NUM_RACES; b++) {
-            if (b == g.player || g.arel[a][b] == REL_WAR) continue;
+            if (is_human(b) || g.arel[a][b] == REL_WAR) continue;
             x = tech_obtainable(a, b);
             y = tech_obtainable(b, a);
             if (x != 0xFF && y != 0xFF) { tech_grant(a, x); tech_grant(b, y); }
@@ -571,7 +571,7 @@ void ai_turn(void) BANKED
     for (r = 0; r < NUM_RACES; r++) if (systems_owned(r)) alive = (uint8_t)(alive | (1 << r));
     if ((g.turn % 3) == 0) ai_diplo();
     for (r = 0; r < NUM_RACES; r++) {
-        if (r == g.player || !((alive >> r) & 1)) continue;
+        if (is_human(r) || !((alive >> r) & 1)) continue;
         war_now = warring(r);
         income_now = credits_income(r);
         ai_fleets(r);
@@ -632,7 +632,7 @@ void enc_update(void) BANKED
 
     for (r = 0; r < NUM_RACES; r++) {
         uint8_t a;
-        if (r == g.player || ((g.met >> r) & 1) || !systems_owned(r)) continue;
+        if (is_human(r) || ((g.met >> r) & 1) || !systems_owned(r)) continue;
         if (!made_contact(r)) continue;
         g.met = (uint8_t)(g.met | (1 << r));
         a = g.races[r].attitude;
@@ -645,7 +645,7 @@ void enc_update(void) BANKED
     for (r = 0; r < NUM_RACES; r++) {
         RaceState *rs = &g.races[r];
         uint8_t a;
-        if (r == g.player || !((g.met >> r) & 1) || !systems_owned(r)) continue;
+        if (is_human(r) || !((g.met >> r) & 1) || !systems_owned(r)) continue;
         if (rs->enc_cd) { rs->enc_cd--; continue; }
         if (hash2(g.turn, r) % 6 != 0) continue;
         a = rs->attitude;
@@ -755,7 +755,7 @@ uint8_t council_ai_vote(uint8_t r) BANKED
     if (rs->rel >= REL_PEACE && rs->attitude >= (uint8_t)(60 + 5 * opt.difficulty) && me >= (uint8_t)(2 * mine + 2)) return g.player;
     if (ai_base[r] >= 45) {
         for (x = 0; x < NUM_RACES; x++) {
-            if (x == r || x == g.player) continue;
+            if (x == r || is_human(x)) continue;
             s = systems_owned(x);
             if (s >= (uint8_t)(2 * mine + 2) && s > bs) { bs = s; best = x; }
         }
@@ -767,7 +767,7 @@ uint8_t council_winner(uint8_t player_vote) BANKED
 {
     uint8_t r, v = player_vote, w;
     for (r = 0; r < NUM_RACES; r++) {
-        if (r == g.player || !systems_owned(r)) continue;
+        if (is_human(r) || !systems_owned(r)) continue;
         w = council_ai_vote(r);
         if (w != v) return 0xFF;
     }

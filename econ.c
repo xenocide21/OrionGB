@@ -657,6 +657,26 @@ void game_end_turn(void) BANKED
     if (g.win != WIN_CONQUEST && g.turn % COUNCIL_EVERY == 0) g.council = 1;
 }
 
+/* The attitude drift of game_end_turn for the current human's point of view (link games run it once per human). */
+void diplo_drift(void) BANKED
+{
+    uint8_t r, i, diplo_center = 0;
+    for (i = 0; i < NUM_SYSTEMS; i++) if (g.planets[i].owner == g.player && mod_on(i, MOD_DIPLO)) diplo_center = 1;
+    for (r = 0; r < NUM_RACES; r++) {
+        RaceState *rs = &g.races[r];
+        if (!systems_owned(r) || is_human(r)) continue;
+        if ((g.turn & 3) == 0) {
+            if (rs->attitude < ai_temper(r)) rs->attitude++;
+            else if (rs->attitude > ai_temper(r) && rs->rel != REL_PEACE && rs->rel != REL_ALLIED) rs->attitude--;
+        }
+        if ((g.turn % 10) == 0 && rs->rel >= REL_PEACE && rs->attitude < 100) rs->attitude++;
+        if ((g.met >> r) & 1) {
+            if (diplo_center && (g.turn % 5) == 0) att_add(r, 1);
+            if (tfx(g.player, FX_DIPLO) && (g.turn % 6) == 0) att_add(r, (int8_t)tfx(g.player, FX_DIPLO));
+        }
+    }
+}
+
 /* No pay: when the empire cannot cover its upkeep a tenth of its warships walk off every turn. */
 static void desert(uint8_t r)
 {
@@ -737,10 +757,11 @@ void game_new(uint8_t player_race) BANKED
 
     found_colony(map_home(0), player_race);
     g.inplay = (uint8_t)(1 << player_race);
+    if (mp_peer != 0xFF) { found_colony(map_home(k++), mp_peer); g.inplay = (uint8_t)(g.inplay | (1 << mp_peer)); }
     {   /* the rivals are a seeded draw from the other races: you never know who is out there */
         uint8_t pool[NUM_RACES], np = 0, j;
         uint16_t s = g.seed;
-        for (r = 0; r < NUM_RACES; r++) if (r != player_race) pool[np++] = r;
+        for (r = 0; r < NUM_RACES; r++) if (r != player_race && r != mp_peer) pool[np++] = r;
         for (i = (uint8_t)(np - 1); i > 0; i--) {
             s = (uint16_t)(s * 25173u + 13849u);
             j = (uint8_t)((s >> 8) % (i + 1));

@@ -1,5 +1,15 @@
 # Orion GB changelog
 
+## 1.4 dev1 (Game Boy Color, link cable play - work in progress)
+- LINK PLAY on the title screen: two players, one on each Game Boy (or two emulators with a network link cable).
+- Both players connect, roll a d20 (ties reroll); the winner picks a race first, the other picks from the rest.
+- The host sets up the galaxy and deals it; turns are simultaneous: each player plays, presses END TURN, and the
+  host runs the turn and sends the result. AI rivals meet, trade with and threaten both players.
+- Offers between the players: peace, trade (techs and credits) and war. An offer made this turn reaches the other
+  player at the start of their next turn, and their answer comes back the turn after.
+- Known gaps: the council vote only counts the host, no battle replays or saves in link games, a dropped link ends
+  the link game, turns are slow (see MULTIPLAYER.md).
+
 ## 1.3 (Game Boy Color edition)
 - Game Boy Color only ROM (`.gbc`) using full colour; the plain `.gb` build stays as a second download.
 - Race themes: every race recolours the whole interface.

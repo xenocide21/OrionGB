@@ -28,6 +28,7 @@ static void draw_mood(void)
 {
     uint8_t r = g.enc_race;
     text_w(6, 3, rel_name[g.races[r].rel], 14, PAL_UI);
+    if (human_peer(r)) { text_w(6, 4, "PLAYER", 14, PAL_DIM); return; }
     art_mood(r, g.races[r].attitude);
     text(6, 4, "MOOD", PAL_DIM);
     bar(11, 4, 8, g.races[r].attitude, g.races[r].attitude >= 50 ? PAL_GREEN : PAL_RED);
@@ -101,6 +102,38 @@ static void draw_msg(void)
         text(0, 9, g.races[r].rel == REL_WAR ? "ENOUGH BLOODSHED." : "WE PROPOSE PEACE", PAL_UI);
         text(0, 10, "BETWEEN OUR PEOPLES.", PAL_UI);
         break;
+    case ENC_HPEACE:
+        strcpy(b, race_info[r].name);
+        strcat(b, " PROPOSES");
+        text(0, 8, b, PAL_GOLD);
+        text(0, 9, g.races[r].rel == REL_WAR ? "AN END TO THE WAR." : "PEACE BETWEEN US.", PAL_UI);
+        break;
+    case ENC_HTRADE: {
+        uint8_t i, n = 0, t = 0xFF;
+        strcpy(b, race_info[r].name);
+        strcat(b, " OFFERS:");
+        text(0, 8, b, PAL_GOLD);
+        for (i = 0; i < 4; i++) if (ho_in.give[i] != 0xFF) { if (!n) t = ho_in.give[i]; n++; }
+        if (n == 1) { tech_name(t, b); text(0, 9, b, PAL_GREEN); }
+        else if (n) { fmt_u(b, n); strcat(b, " TECHNOLOGIES"); text(0, 9, b, PAL_GREEN); }
+        if (ho_in.cr) { b[0] = '+'; e = fmt_u(b + 1, ho_in.cr); strcpy(e, " CREDITS"); text(0, 10, b, PAL_GREEN); }
+        text(0, 11, "FOR YOUR", PAL_UI);
+        tech_name(ho_in.ask, b);
+        text(0, 12, b, PAL_RED);
+        break; }
+    case ENC_HNOTE:
+        strcpy(b, race_info[r].name);
+        strcat(b, g.enc_a == HN_WAR ? " ENVOY:" : " REPLIES:");
+        text(0, 8, b, PAL_GOLD);
+        switch (g.enc_a) {
+        case HN_PEACE:   text(0, 9, "PEACE IS SIGNED.", PAL_GREEN); break;
+        case HN_NOPEACE: text(0, 9, "PEACE REFUSED.", PAL_RED); break;
+        case HN_TRADE:   text(0, 9, "THE TRADE IS DONE.", PAL_GREEN); break;
+        case HN_NOTRADE: text(0, 9, "TRADE DECLINED.", PAL_RED); break;
+        case HN_FAILED:  text(0, 9, "THE TRADE FELL", PAL_RED); text(0, 10, "THROUGH.", PAL_RED); break;
+        default:         text(0, 9, "WE ARE AT WAR!", PAL_RED); break;
+        }
+        break;
     case ENC_SURRENDER:
         strcpy(b, race_info[r].name);
         strcat(b, " ENVOY:");
@@ -129,6 +162,9 @@ static const char *opt_text(uint8_t i)
     case ENC_PEACE:  return i == 0 ? "ACCEPT" : "REJECT";
     case ENC_TRADE:  return i == 0 ? "ACCEPT TRADE" : "DECLINE";
     case ENC_SURRENDER: return i == 0 ? "ACCEPT SURRENDER" : "FIGHT ON";
+    case ENC_HPEACE: return i == 0 ? "ACCEPT" : "REJECT";
+    case ENC_HTRADE: return i == 0 ? "ACCEPT TRADE" : "DECLINE";
+    case ENC_HNOTE:  return "OK";
     default:         return "SO BE IT";
     }
 }
@@ -155,7 +191,7 @@ void encounter_enter(void) BANKED
     uint8_t r = g.enc_race;
     sel = 0;
     done = 0;
-    nopt = (g.enc_kind == ENC_WAR) ? 1 : 2;
+    nopt = (g.enc_kind == ENC_WAR || g.enc_kind == ENC_HNOTE) ? 1 : 2;
     music_play(TRK_RACE(r));
 
     header("ENCOUNTER", g.turn);
@@ -184,6 +220,7 @@ static const char *outcome_text(uint8_t out)
     case OUT_DECLINED: return "AS YOU WISH.";
     case OUT_TRADED:   return "A FAIR EXCHANGE.";
     case OUT_SURRENDER: return "THE WAR IS OVER.";
+    case OUT_SENT:     return "ANSWER SENT.";
     default:           return "";
     }
 }
@@ -202,6 +239,12 @@ uint8_t encounter_update(uint8_t keys, uint8_t pressed) BANKED
         if (sel != old) draw_opts();
     }
     if (pressed & J_A) {
+        if (g.enc_kind >= ENC_HPEACE) {                         /* the other player: the answer goes out with this turn's orders */
+            if (g.enc_kind != ENC_HNOTE) ho_reply = (uint8_t)(sel == 0 ? 1 : 2);
+            out = (uint8_t)(g.enc_kind == ENC_HNOTE ? OUT_NONE : OUT_SENT);
+            g.enc_kind = ENC_NONE;
+            return SCR_GALAXY;
+        }
         out = enc_resolve(g.enc_kind == ENC_WAR ? 0 : sel);
         if (out == OUT_BROKE) {                                 /* encounter stays open */
             text_w(0, 12, outcome_text(out), 20, PAL_RED);

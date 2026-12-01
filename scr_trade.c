@@ -143,6 +143,15 @@ static void deal(void)
     uint8_t offer[NUM_TECH], n = 0, i, res;
     if (!nwant) { say("NOTHING TO BUY.", PAL_DIM); return; }
     for (i = 0; i < ngive; i++) if (picked[i]) offer[n++] = gives[i];
+    if (human_peer(g.enc_race)) {                  /* a proposal for the other player: answered next turn */
+        if (ho_out.kind) { say("ONE OFFER A TURN.", PAL_DIM); return; }
+        if (!n && !cr) { say("YOU OFFER NOTHING.", PAL_DIM); return; }
+        if (n > 4) { say("AT MOST 4 TECHS.", PAL_GOLD); return; }
+        ho_out.kind = HO_TRADE; ho_out.ask = wants[wsel]; ho_out.cr = cr;
+        for (i = 0; i < 4; i++) ho_out.give[i] = (i < n) ? offer[i] : 0xFF;
+        say("OFFER SENT.", PAL_GREEN);
+        return;
+    }
     res = trade_deal(g.enc_race, wants[wsel], offer, n, cr);
     switch (res) {
     case TD_OK:

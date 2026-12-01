@@ -114,6 +114,7 @@ static Design ai_des[NUM_RACES][AI_DES];
 static const Design *dptr(uint8_t race, uint8_t d)
 {
     if (race == g.player) return &g.pdes[d];
+    if (mp_on && race == mp_peer) return (d < NUM_SHIPS) ? &mp_des[d] : 0;
     return (d < AI_DES) ? &ai_des[race][d] : 0;
 }
 
@@ -345,7 +346,7 @@ void ai_designs_refresh(void) BANKED
 {
     uint8_t r, d;
     for (r = 0; r < NUM_RACES; r++) {
-        if (r == g.player) continue;
+        if (is_human(r)) continue;
         for (d = 0; d < AI_DES; d++) ai_design_make(r, d, &ai_des[r][d]);
     }
 }

@@ -6,7 +6,7 @@
 
 /* Title screen: NEW GAME / CONTINUE / OPTIONS */
 
-#define MENU_Y0   9
+#define MENU_Y0   8
 #define MENU_STEP 2
 
 static uint8_t sel;
@@ -16,7 +16,7 @@ static uint8_t spin_t, spin_frame, spin_pos;   /* Saturn rotation */
 #define SPIN_EVERY 20        /* frames between rotation steps (16 steps = one turn) */
 #define SPIN_CHUNK 6         /* tiles copied per frame */
 
-static const char *const items[3] = { "NEW GAME", "CONTINUE", "OPTIONS" };
+static const char *const items[4] = { "NEW GAME", "CONTINUE", "OPTIONS", "LINK PLAY" };
 
 static void draw_item(uint8_t i)
 {
@@ -43,7 +43,7 @@ static void draw_dust(void)
             s = (uint16_t)(s * 25173u + 13849u);
             if (y >= 2 && y <= 6 && x <= 10) continue;   /* logo */
             if (y >= 3 && y <= 10 && x >= 11) continue;  /* Saturn */
-            if (y >= 9 && y <= 15 && x <= 11) continue;  /* menu */
+            if (y >= 8 && y <= 15 && x <= 11) continue;  /* menu */
             if (y >= 16) continue;                       /* text */
             if (((s >> 8) & 0x0F) == 0) put_tile(x, y, ((s >> 4) & 1) ? T_DUST1 : T_DUST2, PAL_UI);
         }
@@ -64,7 +64,7 @@ void title_enter(void) BANKED
     logo_draw(1, 2, "ORION", PAL_GOLD);
     logo_draw(1, 5, "GB", PAL_UI);
 
-    for (i = 0; i < 3; i++) draw_item(i);
+    for (i = 0; i < 4; i++) draw_item(i);
     spin_t = 0; spin_frame = 0; spin_pos = 255;
     moons_init();
 
@@ -76,7 +76,7 @@ static uint8_t step(int8_t dir)
 {
     uint8_t n = sel;
     do {
-        n = (uint8_t)((n + 3 + dir) % 3);
+        n = (uint8_t)((n + 4 + dir) % 4);
     } while (n == 1 && !has_save);
     return n;
 }
@@ -100,9 +100,9 @@ uint8_t title_update(uint8_t keys, uint8_t pressed) BANKED
     }
 
     if (pressed & (J_A | J_START)) {
-        if (sel == 0) return SCR_RACE;
+        if (sel == 0) { mp_pending = 0; return SCR_RACE; }
         if (sel == 1) {
-            if (load_game()) { fx_refresh(); map_build(); return SCR_GALAXY; }
+            if (load_game()) { mp_on = 0; mp_peer = 0xFF; fx_refresh(); map_build(); return SCR_GALAXY; }
             text(1, 15, "SAVE UNREADABLE", PAL_RED);
             has_save = 0;
             sel = 0;
@@ -111,6 +111,7 @@ uint8_t title_update(uint8_t keys, uint8_t pressed) BANKED
             notice = 1;
         }
         if (sel == 2) return SCR_OPTIONS;
+        if (sel == 3) return SCR_LINK;
     }
     return SCR_STAY;
 }

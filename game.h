@@ -6,9 +6,9 @@
 
 /* ---- Sizes ------------------------------------------------------------ */
 #ifdef GBC_BUILD
-#define VERSION_TXT "NON-COMMERCIAL V1.3C"     /* Game Boy Color edition */
+#define VERSION_TXT "NON-COMM V1.4C DEV1"     /* Game Boy Color edition */
 #else
-#define VERSION_TXT "NON-COMMERCIAL V1.3"
+#define VERSION_TXT "NON-COMMERCIAL V1.4"
 #endif
 
 #define MAX_SYSTEMS 48
@@ -88,8 +88,8 @@ enum {
 #define PF_ECOFED 8     /* food is being grown by the ECO bar */
 
 /* Diplomatic encounters */
-enum { ENC_NONE, ENC_HELLO, ENC_DEMAND, ENC_TECH, ENC_PEACE, ENC_WAR, ENC_TRADE, ENC_SURRENDER };
-enum { OUT_NONE, OUT_BYE, OUT_PEACE, OUT_NOPEACE, OUT_PAID, OUT_BROKE, OUT_REFUSED, OUT_WAR, OUT_TECH, OUT_DECLINED, OUT_TRADED, OUT_SURRENDER };
+enum { ENC_NONE, ENC_HELLO, ENC_DEMAND, ENC_TECH, ENC_PEACE, ENC_WAR, ENC_TRADE, ENC_SURRENDER, ENC_HPEACE, ENC_HTRADE, ENC_HNOTE };   /* ENC_H*: from the other human player */
+enum { OUT_NONE, OUT_BYE, OUT_PEACE, OUT_NOPEACE, OUT_PAID, OUT_BROKE, OUT_REFUSED, OUT_WAR, OUT_TECH, OUT_DECLINED, OUT_TRADED, OUT_SURRENDER, OUT_SENT };
 
 /* New-game choices */
 enum { MAP_LATTICE, MAP_SPIRAL, MAP_RANDOM, NUM_MAPS };
@@ -118,7 +118,7 @@ enum { PT_TERRAN, PT_OCEAN, PT_DESERT, PT_ICE, PT_BARREN, PT_LAVA, NUM_PTYPES };
 /* Screen ids (see main.c) */
 enum {
     SCR_TITLE, SCR_RACE, SCR_GALAXY, SCR_PLANET, SCR_BUILD,
-    SCR_FLEET, SCR_DIPLO, SCR_TECH, SCR_OPTIONS, SCR_ORDER, SCR_COLONIES, SCR_ENCOUNTER, SCR_END, SCR_MODS, SCR_MAP, SCR_SETUP, SCR_COUNCIL, SCR_TRADE, SCR_BATTLE, SCR_INTRO, SCR_ENDING, SCR_DESIGN, SCR_STARMAP, SCR_COUNT
+    SCR_FLEET, SCR_DIPLO, SCR_TECH, SCR_OPTIONS, SCR_ORDER, SCR_COLONIES, SCR_ENCOUNTER, SCR_END, SCR_MODS, SCR_MAP, SCR_SETUP, SCR_COUNCIL, SCR_TRADE, SCR_BATTLE, SCR_INTRO, SCR_ENDING, SCR_DESIGN, SCR_STARMAP, SCR_LINK, SCR_COUNT
 };
 #define SCR_STAY 0xFF   /* returned by update(): remain on this screen */
 
@@ -293,6 +293,38 @@ void play_load(void) BANKED;
 uint8_t contempt_get(void) BANKED;              /* civ.c: how useless the galaxy thinks you are, 0..100 */
 void contempt_set(uint8_t c) BANKED;
 uint16_t civ_rating(uint8_t race) BANKED;
+/* link.c: link cable (v1.4) */
+enum { LINK_NONE, LINK_HOST, LINK_GUEST };
+extern uint8_t link_role, link_fast;
+extern uint16_t link_blocks, link_errors;
+extern uint8_t mp_on, mp_peer, mp_pending;   /* two-human game: on / the other human's race (0xFF none) / host picked LINK PLAY */
+typedef struct {                       /* what the AI races think of the guest (the host's own lives in Game) */
+    uint8_t rel[NUM_RACES], att[NUM_RACES], cd[NUM_RACES];
+    uint8_t met, enc_race, enc_kind, enc_a, enc_b;
+    uint16_t enc_c;
+    Stats stats;
+} Persp;
+extern Persp gp;
+void persp_swap(void) BANKED;                /* exchange Game's per-human diplomacy fields with gp */
+void diplo_drift(void) BANKED;               /* per-human attitude drift (econ.c) */
+/* Offers between the two humans: proposed in one turn, answered in the next, settled by the host. */
+enum { HO_NONE, HO_PEACE, HO_TRADE, HO_WAR };
+enum { HN_NONE, HN_PEACE, HN_NOPEACE, HN_TRADE, HN_NOTRADE, HN_FAILED, HN_WAR };   /* what the proposer is told */
+typedef struct { uint8_t kind, ask, give[4]; uint16_t cr; } HOffer;   /* trade: I give techs + credits for your tech `ask` */
+extern HOffer ho_out, ho_in;                 /* my proposal this turn / the proposal I am answering */
+extern uint8_t ho_reply;                     /* my answer: 0 none, 1 accept, 2 decline */
+#define human_peer(r) (mp_on && (r) == mp_peer)
+extern Design mp_des[NUM_SHIPS];             /* the other human's ship designs (host side: the guest's) */
+extern uint8_t link_patience;                /* failed blocks tolerated before link_swap gives up (0 = never) */
+#define is_human(r) ((r) == g.player || (mp_on && (r) == mp_peer))
+void mp_turn(void) BANKED;                   /* end of turn in a link game: swap orders, host runs the turn, host deals the result */
+extern uint8_t mp_taken, mp_second;                     /* races already picked, as a bitmask (race screen greys them out) */
+uint8_t mp_begin(uint8_t role) BANKED;       /* connect, roll for first pick; returns the next screen */
+uint8_t mp_pick_done(uint8_t race) BANKED;   /* race screen: a race was chosen; returns the next screen */
+uint8_t mp_guest_wait(void) BANKED;
+uint8_t mp_host_start(void) BANKED;          /* host: wait for a guest, deal the galaxy; 1 = game started */
+uint8_t link_connect(uint8_t role) BANKED;
+uint8_t link_swap(const uint8_t *out, uint16_t outlen, uint8_t *in, uint16_t inmax, uint16_t *inlen) BANKED;
 void civ_review(void) BANKED;
 void dpad_reset(void) BANKED;                  /* free-cursor input: see dpad.c */
 uint8_t dpad_step(uint8_t keys) BANKED;

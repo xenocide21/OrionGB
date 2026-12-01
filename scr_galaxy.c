@@ -285,7 +285,7 @@ static void do_end_turn(void)
     uint8_t seen[EXPLORED_BYTES];
     memcpy(seen, g.races[g.player].explored, EXPLORED_BYTES);
     footer("PROCESSING");
-    game_end_turn();
+    if (mp_on) mp_turn(); else game_end_turn();
     header_turn(g.turn);
     if (memcmp(seen, g.races[g.player].explored, EXPLORED_BYTES)) {            /* a scout found something: redraw the map */
         DISPLAY_OFF;
@@ -294,7 +294,7 @@ static void do_end_turn(void)
     }
     draw_panel();
     ships_draw();
-    if (opt.autosave) save_game();
+    if (opt.autosave && !mp_on) save_game();
     if (ev_text[0]) {
         say(ev_text);
         return;

@@ -288,6 +288,10 @@ uint8_t at_war(uint8_t a, uint8_t b) BANKED
     if (a == NO_OWNER || b == NO_OWNER || a == b) return 0;
     if (a == g.player) return g.races[b].rel == REL_WAR;
     if (b == g.player) return g.races[a].rel == REL_WAR;
+    if (mp_on && link_role == LINK_HOST) {              /* the guest's own view of the AI races */
+        if (a == mp_peer) return gp.rel[b] == REL_WAR;
+        if (b == mp_peer) return gp.rel[a] == REL_WAR;
+    }
     return g.arel[a][b] == REL_WAR;
 }
 

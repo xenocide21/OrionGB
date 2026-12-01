@@ -58,7 +58,7 @@ static void draw_help(void)
 void setup_enter(void) BANKED
 {
     uint8_t i;
-    header("NEW GAME", 0);
+    header(mp_pending ? "NEW LINK GAME" : "NEW GAME", 0);
     text(1, 2, race_info[ng.race].name, PAL_GOLD);
     text(11, 2, ng.map == MAP_LATTICE ? "LATTICE" : (ng.map == MAP_SPIRAL ? "SPIRAL" : "RANDOM"), PAL_GOLD);
     sel = R_GO;
@@ -95,10 +95,15 @@ uint8_t setup_update(uint8_t keys, uint8_t pressed) BANKED
     if (pressed & J_LEFT)  change(-1);
     if (pressed & J_RIGHT) change(1);
     if (pressed & J_B) return SCR_MAP;
-    if (pressed & J_START) { game_new(ng.race); play_reset(); return SCR_INTRO; }
-    if (pressed & J_A) {
-        if (sel == R_GO) { game_new(ng.race); play_reset(); return SCR_INTRO; }
-        change(1);
+    if ((pressed & J_START) || ((pressed & J_A) && sel == R_GO)) {
+        if (mp_pending) {
+            if (mp_host_start()) return SCR_GALAXY;
+            setup_enter();                      /* cancelled or lost: back to the options */
+            return SCR_STAY;
+        }
+        mp_on = 0; mp_peer = 0xFF;
+        game_new(ng.race); play_reset(); return SCR_INTRO;
     }
+    if (pressed & J_A) change(1);
     return SCR_STAY;
 }

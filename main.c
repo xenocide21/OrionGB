@@ -1,5 +1,5 @@
 /*
- * Orion GB - v1.3 GBC
+ * Orion GB - v1.4 GBC
  * Unofficial, non-commercial fan project. Not affiliated with or endorsed by
  * the rights holders of Master of Orion.
  *
@@ -16,6 +16,7 @@
 
 /* Screens live in switchable ROM banks, so they are called directly (BANKED)
  * rather than through a function-pointer table. */
+void link_screen_enter(void) BANKED;   uint8_t link_screen_update(uint8_t keys, uint8_t pressed) BANKED;
 void title_enter(void) BANKED;   uint8_t title_update(uint8_t keys, uint8_t pressed) BANKED;
 void race_enter(void) BANKED;    uint8_t race_update(uint8_t keys, uint8_t pressed) BANKED;
 void galaxy_enter(void) BANKED;  uint8_t galaxy_update(uint8_t keys, uint8_t pressed) BANKED;
@@ -69,6 +70,7 @@ static void goto_screen(uint8_t id)
     case SCR_MODS:    mods_enter();    break;
     case SCR_FLEET:   fleet_enter();   break;
     case SCR_STARMAP: starmap_enter(); break;
+    case SCR_LINK:    link_screen_enter(); break;
     case SCR_DIPLO:   diplo_enter();   break;
     case SCR_OPTIONS: options_enter(); break;
     case SCR_MAP:     map_enter();     break;
@@ -163,6 +165,7 @@ void main(void)
         case SCR_MODS:    next = mods_update(keys, pressed);    break;
         case SCR_FLEET:   next = fleet_update(keys, pressed);   break;
         case SCR_STARMAP: next = starmap_update(keys, pressed); break;
+        case SCR_LINK:    next = link_screen_update(keys, pressed); break;
         case SCR_DIPLO:   next = diplo_update(keys, pressed);   break;
         case SCR_MAP:     next = map_update(keys, pressed);     break;
         case SCR_SETUP:   next = setup_update(keys, pressed);   break;

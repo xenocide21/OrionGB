@@ -13,7 +13,11 @@ static uint8_t sel;
 static void draw_row(uint8_t i)
 {
     uint8_t y = (uint8_t)(3 + i);
-    if (i == sel) {
+    if ((mp_taken >> i) & 1) {
+        fill(0, y, 12, 1, T_BLANK, PAL_UI);
+        text(3, y, race_info[i].name, PAL_DIM);
+        if (i == sel) put_tile(1, y, '>' - 32, PAL_DIM);
+    } else if (i == sel) {
         fill(0, y, 12, 1, T_BLANK, PAL_HILITE);
         put_tile(1, y, '>' - 32, PAL_HILITE);
         text(3, y, race_info[i].name, PAL_HILITE);
@@ -45,13 +49,15 @@ void race_enter(void) BANKED
 {
     uint8_t i;
     sel = RACE_TERRAN;
-    header("NEW GAME", 0);
-    text(1, 1, "CHOOSE YOUR RACE", PAL_GOLD);
+    if (!mp_pending) mp_taken = 0;
+    while ((mp_taken >> sel) & 1) sel++;
+    header(mp_pending ? "LINK GAME" : "NEW GAME", 0);
+    text(1, 1, mp_pending ? (mp_second ? "YOUR PICK (2ND)" : "YOUR PICK (1ST)") : "CHOOSE YOUR RACE", PAL_GOLD);
     for (i = 0; i < NUM_RACES; i++) draw_row(i);
     hline(0, 12, SCREEN_W);
     draw_desc();
     hline(0, 16, SCREEN_W);
-    footer("A:NEXT  B:BACK");
+    footer(mp_pending ? "A:PICK" : "A:NEXT  B:BACK");
 }
 
 uint8_t race_update(uint8_t keys, uint8_t pressed) BANKED
@@ -67,8 +73,9 @@ uint8_t race_update(uint8_t keys, uint8_t pressed) BANKED
         draw_desc();
     }
 
-    if (pressed & J_B) return SCR_TITLE;
-    if (pressed & (J_A | J_START)) {
+    if ((pressed & J_B) && !mp_pending) return SCR_TITLE;
+    if ((pressed & (J_A | J_START)) && !((mp_taken >> sel) & 1)) {
+        if (mp_pending) return mp_pick_done(sel);
         ng.race = sel;
         return SCR_MAP;
     }
