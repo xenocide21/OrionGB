@@ -1,5 +1,16 @@
 # Orion GB changelog
 
+## 1.5.0
+- FASTER: fleet upkeep asks for each ship design once instead of once per fleet (late-game turns are a little quicker).
+- CHANGED: 64 fleet slots (was 48; saves from 1.4.x convert on load). The AIs leave 10 free for you.
+- NEW: the diplomacy screen shows SCORE (your rating) and SCORN (contempt) at the bottom.
+- NEW: TINY galaxy size (12 stars) on the map screen (< > cycles Tiny, Small, Medium, Large, Huge). Tiny holds up to 2 rivals.
+- NEW: in link play the RIVALS row can go down to 0 (a pure 1 v 1, no computer empires); a link game holds at most one rival fewer than a solo game.
+- NEW: hostile worlds need Planetology before you can settle them: BARREN needs SOIL ENRICHMENT, ICE needs BIODOMES, LAVA needs ATMOS GENERATOR.
+  The order screen says which tech is missing; the AIs wait for the tech too (and now research those first).
+- FIXED: the "idle empire" check (civ.c) overflowed for big empires: a huge, rich player was rated as backward, built up CONTEMPT, showed as HUNTED,
+  had treaties dropped and rivals declare war. The comparison now uses 32-bit maths. (Old games keep their contempt, which fades 2 per turn.)
+
 ## 1.4.3
 - FIXED: the first 1.4.3 build showed a blank/red screen: the always-loaded ROM bank 0 had overflowed by ~180 bytes. The save converter now lives in a banked file (bank 0 has only a few bytes to spare, so new always-loaded code must go in banked files).
 - CHANGED: the galaxy now has 48 fleet slots (was 32), shared by all empires, for huge galaxies. Each slot costs 18 bytes of RAM; about 830 bytes

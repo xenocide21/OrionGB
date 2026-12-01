@@ -430,7 +430,7 @@ void fleets_compact(uint8_t keep) BANKED     /* keep: a fleet index that must st
 }
 
 /* The computer empires never take the last few slots, so the human players can always split a fleet. */
-#define AI_SLOT_RESERVE 6
+#define AI_SLOT_RESERVE 10
 uint8_t fleet_slot_ok(uint8_t owner) BANKED
 {
     uint8_t n = fleets_free();
@@ -439,15 +439,15 @@ uint8_t fleet_slot_ok(uint8_t owner) BANKED
 }
 
 /* Turn an old-layout Game (32 fleet slots) sitting in g into the current layout. The fleet array sits in the middle of Game, so the rest has to move up. */
-void game_widen(void) BANKED
+void game_widen(uint8_t from) BANKED
 {
     uint8_t *base = (uint8_t *)&g;
     uint16_t head = (uint16_t)((uint8_t *)&g.races - base);      /* everything up to and including the fleet array (new layout) */
     uint16_t n = (uint16_t)(sizeof(Game) - head);                 /* the tail: races ... designs, unchanged in size */
     uint16_t k;
     uint8_t i;
-    for (k = n; k > 0; k--) base[head + k - 1] = base[(uint16_t)(head - (uint16_t)(MAX_FLEETS - OLD_FLEETS) * sizeof(Fleet)) + k - 1];
-    for (i = OLD_FLEETS; i < MAX_FLEETS; i++) {
+    for (k = n; k > 0; k--) base[head + k - 1] = base[(uint16_t)(head - (uint16_t)(MAX_FLEETS - from) * sizeof(Fleet)) + k - 1];
+    for (i = from; i < MAX_FLEETS; i++) {
         uint8_t *p = (uint8_t *)&g.fleets[i];
         for (k = 0; k < sizeof(Fleet); k++) p[k] = 0;
         g.fleets[i].owner = NO_OWNER;

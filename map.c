@@ -27,8 +27,8 @@ static const uint8_t mineral_cut[3][3] = {      /* cumulative %: poor, normal, r
     { 15, 52, 77 }       /* RICH_HIGH */
 };
 
-static const uint8_t size_w[NUM_SIZES] = { 16, 20, 24, 28 };      /* about 23 tiles per star at every size */
-static const uint8_t size_h[NUM_SIZES] = { 24, 28, 32, 40 };
+static const uint8_t size_w[NUM_SIZES] = { 16, 20, 24, 28, 14 };      /* about 23 tiles per star at every size */
+static const uint8_t size_h[NUM_SIZES] = { 24, 28, 32, 40, 20 };
 
 /* the original lattice rows, reused (scaled) for the other galaxy sizes: x per star, y offset within the band */
 static const uint8_t row_x[6][4] = { { 0, 8, 13, 17 }, { 0, 7, 11, 17 }, { 3, 6, 12, 16 }, { 2, 8, 13, 18 }, { 1, 5, 13, 18 }, { 0, 7, 12, 18 } };

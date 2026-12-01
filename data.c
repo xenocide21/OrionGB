@@ -18,7 +18,7 @@ uint8_t sys_x[MAX_SYSTEMS];          /* positions come from the chosen map (map.
 uint8_t sys_y[MAX_SYSTEMS];
 const char *sys_name[MAX_SYSTEMS];
 uint8_t world_w = 20, world_h = 28;
-const uint8_t size_systems[NUM_SIZES] = { 16, 24, 32, 48 };   /* points into sys_name_base, shuffled per map */
+const uint8_t size_systems[NUM_SIZES] = { 16, 24, 32, 48, 12 };   /* points into sys_name_base, shuffled per map */
 NewGame ng = { 0, MAP_LATTICE, 3, RICH_NORMAL, WIN_EITHER, 0, SZ_MEDIUM };
 
 const char *const sys_name_base[MAX_SYSTEMS] = {

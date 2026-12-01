@@ -243,7 +243,7 @@ uint8_t can_colonize(uint8_t fi) BANKED
 {
     Fleet *f = &g.fleets[fi];
     return f->owner != NO_OWNER && f->dest == NO_DEST && fleet_hull_n(f, HULL_COLONIZER) &&
-           g.planets[f->loc].owner == NO_OWNER;
+           g.planets[f->loc].owner == NO_OWNER && colony_need_tech(f->owner, g.planets[f->loc].type) == 0xFF;
 }
 
 uint8_t do_colonize(uint8_t fi) BANKED

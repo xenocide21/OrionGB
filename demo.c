@@ -19,7 +19,7 @@ static uint8_t  held;       /* keys of the current entry */
 void demo_begin(void) BANKED
 {
     memcpy(&g, demo_game, DEMO_GAME_SIZE);
-    if (DEMO_GAME_SIZE != sizeof(Game)) game_widen();          /* the demo was recorded with fewer fleet slots */
+    if (DEMO_GAME_SIZE != sizeof(Game)) game_widen(OLD_FLEETS);          /* the demo was recorded with fewer fleet slots */
     fx_refresh();
     map_build();
     pos = 0;

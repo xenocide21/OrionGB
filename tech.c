@@ -362,3 +362,19 @@ uint8_t trade_ai_offer(uint8_t race) BANKED
     g.enc_c = amt;
     return 1;
 }
+
+/* Hostile worlds need Planetology before anyone can settle them (v1.5):
+ * barren = SOIL ENRICHMENT, ice = BIODOMES, lava = ATMOS GENERATOR. Home worlds and the other types are free. */
+static const uint8_t colony_need[NUM_PTYPES] = {
+    0xFF, 0xFF, 0xFF,
+    CAT_PLANET * 16 + 1 * 2,        /* ice:    BIODOMES */
+    CAT_PLANET * 16 + 0 * 2,        /* barren: SOIL ENRICHMENT */
+    CAT_PLANET * 16 + 3 * 2         /* lava:   ATMOS GENERATOR */
+};
+
+uint8_t colony_need_tech(uint8_t race, uint8_t ptype) BANKED
+{
+    uint8_t n = colony_need[ptype];
+    return (n != 0xFF && !tech_has(race, n)) ? n : 0xFF;     /* the missing tech, or 0xFF = free to settle */
+}
+

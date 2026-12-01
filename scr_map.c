@@ -7,7 +7,9 @@
 /* New game, step 2: choose the galaxy map and its size (LEFT/RIGHT). */
 
 static uint8_t sel, size;
-static const char *const size_name[NUM_SIZES] = { "<SMALL>", "<MEDIUM>", "<LARGE>", "<HUGE>" };
+static const char *const size_name[NUM_SIZES] = { "<SMALL>", "<MEDIUM>", "<LARGE>", "<HUGE>", "<TINY>" };
+static const uint8_t size_order[NUM_SIZES] = { SZ_TINY, SZ_SMALL, SZ_MEDIUM, SZ_LARGE, SZ_HUGE };   /* smallest to biggest on the < > keys */
+static uint8_t spos;     /* index into size_order */
 
 static const char *const map_name[NUM_MAPS] = { "LATTICE", "SPIRAL", "RANDOM" };
 static const char *const map_d1[NUM_MAPS] = { "BANDS OF FOUR STARS.", "TWO ARMS AND A CORE.", "A NEW GALAXY EACH" };
@@ -68,6 +70,7 @@ void map_enter(void) BANKED
     uint8_t i;
     sel = ng.map;
     size = ng.size;
+    for (spos = 0; spos < NUM_SIZES - 1 && size_order[spos] != size; spos++) {}
     header("NEW GAME", 0);
     text(1, 2, "MAP", PAL_GOLD);
     for (i = 0; i < NUM_MAPS; i++) draw_row(i);
@@ -87,8 +90,8 @@ uint8_t map_update(uint8_t keys, uint8_t pressed) BANKED
     (void)keys;
     if (pressed & J_UP)   sel = (uint8_t)((sel + NUM_MAPS - 1) % NUM_MAPS);
     if (pressed & J_DOWN) sel = (uint8_t)((sel + 1) % NUM_MAPS);
-    if ((pressed & J_LEFT) && size > 0) size--, old = 0xFF;
-    if ((pressed & J_RIGHT) && size < NUM_SIZES - 1) size++, old = 0xFF;
+    if ((pressed & J_LEFT) && spos > 0) spos--, size = size_order[spos], old = 0xFF;
+    if ((pressed & J_RIGHT) && spos < NUM_SIZES - 1) spos++, size = size_order[spos], old = 0xFF;
     if (sel != old) {
         if (old != 0xFF) { draw_row(old); draw_row(sel); }
         draw_size();

@@ -324,12 +324,15 @@ static uint16_t fleet_upkeep(uint8_t race)
 {
     uint8_t i, t;
     uint32_t total = 0, cap;
+    uint16_t cnt[NUM_SHIPS];                      /* ships per design first, then one dstat() per design (not per fleet: v1.5 speed-up) */
+    memset(cnt, 0, sizeof cnt);
     for (i = 0; i < MAX_FLEETS; i++) {
         Fleet *f = &g.fleets[i];
         if (f->owner != race) continue;
-        for (t = 0; t < NUM_SHIPS; t++) {
-            if (f->n[t]) { DStat ds; dstat(race, t, &ds); total += (uint32_t)f->n[t] * ds.cost; }
-        }
+        for (t = 0; t < NUM_SHIPS; t++) cnt[t] = (uint16_t)(cnt[t] + f->n[t]);
+    }
+    for (t = 0; t < NUM_SHIPS; t++) {
+        if (cnt[t]) { DStat ds; dstat(race, t, &ds); total += (uint32_t)cnt[t] * ds.cost; }
     }
     /* Each planet supports a fleet for free up to a point; beyond that the upkeep triples. A big fleet on a
      * shrinking empire soon cannot be paid for (see desertion in game_end_turn). */

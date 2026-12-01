@@ -101,6 +101,13 @@ void diplo_enter(void) BANKED
         else if (c >= 8)  text(10, 2, "SCORNED", PAL_GOLD);
         else if (c)       text(10, 2, "SLIPPING", PAL_GOLD);
         else              text(10, 2, "RESPECTED", PAL_GREEN);
+        {   char b[24], n[8];                       /* the numbers behind it: your rating (tenths) and your contempt */
+            strcpy(b, "SCORE ");
+            fmt_u(n, (uint16_t)(civ_rating(g.player) / 10)); strcat(b, n);
+            strcat(b, " SCORN ");
+            fmt_u(n, c); strcat(b, n);
+            text(0, 15, b, PAL_DIM);
+        }
     }
     for (i = 0; i < nrow; i++) draw_row(i);
     hline(0, 9, SCREEN_W);

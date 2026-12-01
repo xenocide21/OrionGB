@@ -160,6 +160,14 @@ uint8_t order_update(uint8_t keys, uint8_t pressed) BANKED
         } else {
             uint8_t a = (uint8_t)(row - nl);
             if (!action_ok(a)) {
+                if (a == A_COLONIZE && g.planets[f->loc].owner == NO_OWNER && fleet_hull_n(f, HULL_COLONIZER)) {
+                    char nm[17], mb[22];
+                    tech_name(colony_need_tech(f->owner, g.planets[f->loc].type), nm);
+                    strcpy(mb, "NEED "); strcat(mb, nm);
+                    say(mb);
+                    draw_info();
+                    return SCR_STAY;
+                }
                 say(a == A_COLONIZE ? "NEEDS FREE WORLD" : (a == A_LOAD ? "NO ONE TO LOAD" : (a == A_UNLOAD ? "NOTHING TO UNLOAD" : "NO TARGET/TROOPS")));
                 draw_info();
             } else if (a == A_COLONIZE) {

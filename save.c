@@ -1,3 +1,4 @@
+#pragma bank 255
 #include <gb/gb.h>
 #include <string.h>
 #include "game.h"
@@ -15,7 +16,7 @@
 static const uint8_t GAME_MAGIC[4] = { 'O', 'G', '1', '2' };
 static const uint8_t OPT_MAGIC[4]  = { 'O', 'P', 'T', '1' };
 
-uint16_t save_checksum(const uint8_t *p, uint16_t n)
+uint16_t save_checksum(const uint8_t *p, uint16_t n) BANKED
 {
     uint16_t s = 0x1234;
     while (n--) {
@@ -48,19 +49,29 @@ static void block_write(uint8_t *base, const uint8_t *magic, const void *data, u
 }
 
 /* Saves made before 1.4.3 hold 32 fleet slots; game_widen() (ships.c, banked: bank 0 is full) converts them. */
-#define OLD_SIZE ((uint16_t)(sizeof(Game) - (uint16_t)(MAX_FLEETS - OLD_FLEETS) * sizeof(Fleet)))
+#define SIZE_FOR(n) ((uint16_t)(sizeof(Game) - (uint16_t)(MAX_FLEETS - (n)) * sizeof(Fleet)))
 
-uint8_t save_exists(void)
+/* the fleet-slot counts a save may have been written with, newest first */
+static const uint8_t slot_sets[3] = { MAX_FLEETS, MID_FLEETS, OLD_FLEETS };
+
+static uint8_t which_save(void)         /* index into slot_sets, or 3 = no valid save */
+{
+    uint8_t i;
+    for (i = 0; i < 3; i++) if (block_valid(GAME_BASE, GAME_MAGIC, SIZE_FOR(slot_sets[i]))) break;
+    return i;
+}
+
+uint8_t save_exists(void) BANKED
 {
     uint8_t ok;
     ENABLE_RAM;
     SWITCH_RAM(0);
-    ok = block_valid(GAME_BASE, GAME_MAGIC, sizeof(Game)) || block_valid(GAME_BASE, GAME_MAGIC, OLD_SIZE);
+    ok = which_save() < 3;
     DISABLE_RAM;
     return ok;
 }
 
-void save_game(void)
+void save_game(void) BANKED
 {
     if (demo_on) return;                  /* the attract-mode demo never overwrites a real save */
     ENABLE_RAM;
@@ -70,24 +81,22 @@ void save_game(void)
     play_save();
 }
 
-uint8_t load_game(void)
+uint8_t load_game(void) BANKED
 {
-    uint8_t ok;
+    uint8_t i;
     ENABLE_RAM;
     SWITCH_RAM(0);
-    ok = block_valid(GAME_BASE, GAME_MAGIC, sizeof(Game));
-    if (ok) memcpy(&g, GAME_BASE + 6, sizeof(Game));
-    else if (block_valid(GAME_BASE, GAME_MAGIC, OLD_SIZE)) {       /* a save from before the fleet slots grew */
-        memcpy(&g, GAME_BASE + 6, OLD_SIZE);
-        game_widen();
-        ok = 1;
+    i = which_save();
+    if (i < 3) {
+        memcpy(&g, GAME_BASE + 6, SIZE_FOR(slot_sets[i]));
+        if (i) game_widen(slot_sets[i]);               /* a save from before the fleet slots grew */
     }
     DISABLE_RAM;
-    if (ok) play_load();
-    return ok;
+    if (i < 3) play_load();
+    return i < 3;
 }
 
-void erase_save(void)
+void erase_save(void) BANKED
 {
     ENABLE_RAM;
     SWITCH_RAM(0);
@@ -97,7 +106,7 @@ void erase_save(void)
     DISABLE_RAM;
 }
 
-void options_load(void)
+void options_load(void) BANKED
 {
     uint8_t ok;
     ENABLE_RAM;
@@ -113,7 +122,7 @@ void options_load(void)
     }
 }
 
-void options_save(void)
+void options_save(void) BANKED
 {
     ENABLE_RAM;
     SWITCH_RAM(0);

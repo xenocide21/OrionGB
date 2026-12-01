@@ -27,6 +27,7 @@ uint16_t civ_rating(uint8_t r) BANKED
         m = p->mods;
         for (k = 0; k < NUM_MODS; k++) { if (m & 1) n++; m >>= 1; }
         t = (uint16_t)(t + 250 + p->pop + 4 * (uint16_t)p->fact + 20 * (uint16_t)n + 10 * (uint16_t)p->bases);
+        if (t > 58000) t = 58000;                       /* (a huge empire must not wrap around) */
     }
     for (i = 0; i < MAX_FLEETS; i++) {                  /* fleet power: what the ships cost to build */
         Fleet *f = &g.fleets[i];
@@ -44,17 +45,17 @@ uint16_t civ_rating(uint8_t r) BANKED
 /* 0 = fine, 1 = behind the average rival, 2 = far behind (less than half of it) */
 static uint8_t stagnant(void)
 {
-    uint16_t sum = 0, me;
+    uint32_t sum = 0, me;      /* 32 bits: a big empire's rating times 8 times the rival count overflowed 16 bits (v1.5 fix) */
     uint8_t r, n = 0, req = (uint8_t)(6 + opt.difficulty);      /* easy 6/8, normal 7/8, hard 8/8 of the average rival */
     for (r = 0; r < NUM_RACES; r++) {
         if (r == g.player || !systems_owned(r)) continue;
-        sum = (uint16_t)(sum + (civ_rating(r) >> 2));
+        sum += civ_rating(r) >> 2;
         n++;
     }
     if (!n) return 0;
-    me = (uint16_t)(civ_rating(g.player) >> 2);
-    if ((uint16_t)(me * 2 * n) < sum) return 2;
-    return (uint8_t)((uint16_t)(me * 8 * n) < (uint16_t)(sum * req));
+    me = civ_rating(g.player) >> 2;
+    if (me * 2 * n < sum) return 2;
+    return (uint8_t)(me * 8 * n < sum * req);
 }
 
 static uint8_t strongest_rival(void)

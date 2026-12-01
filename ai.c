@@ -59,6 +59,7 @@ static uint8_t best_colony_target(uint8_t r, uint8_t from)
     int16_t bs = -32000, score;
     for (s = 0; s < NUM_SYSTEMS; s++) {
         if (!seen_by(r, s) || g.planets[s].owner != NO_OWNER || claimed(r, s)) continue;
+        if (colony_need_tech(r, g.planets[s].type) != 0xFF) continue;      /* not yet able to live there */
         score = (int16_t)((uint16_t)g.planets[s].max_pop * planet_habit(s) / 200) - (int16_t)sys_dist(from, s) * 3;
         if (score > bs) { bs = score; best = s; }
     }
@@ -428,7 +429,10 @@ static void ai_tech(uint8_t r)
         if (rs->tier[c] < lo) { lo = rs->tier[c]; best = c; }       /* keep the categories level; ties go to the favourite */
     }
     if (best == 0xFF) return;
-    tech_set_target(r, best, (uint8_t)((r * 3 + best * 5 + rs->tier[best]) & 1));
+    {   uint8_t opt = (uint8_t)((r * 3 + best * 5 + rs->tier[best]) & 1);
+        if (best == CAT_PLANET && (rs->tier[best] == 0 || rs->tier[best] == 1 || rs->tier[best] == 3)) opt = 0;   /* the settling techs */
+        tech_set_target(r, best, opt);
+    }
 }
 
 /* ---- Rival against rival ----------------------------------------------------------------------

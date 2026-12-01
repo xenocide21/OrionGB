@@ -6,9 +6,9 @@
 
 /* ---- Sizes ------------------------------------------------------------ */
 #ifdef GBC_BUILD
-#define VERSION_TXT "NON-COMM V1.4.3C"     /* Game Boy Color edition */
+#define VERSION_TXT "NON-COMM V1.5.0C"     /* Game Boy Color edition */
 #else
-#define VERSION_TXT "NON-COMM V1.4.3"
+#define VERSION_TXT "NON-COMM V1.5.0"
 #endif
 
 #define MAX_SYSTEMS 48
@@ -17,8 +17,9 @@
 #define WORLD_W     (world_w)    /* galaxy size in map tiles (set by map_build); the screen shows 10x14 of it */
 #define WORLD_H     (world_h)
 #define NUM_RACES   6
-#define MAX_FLEETS  48      /* fleet slots shared by every empire (v1.4.3: was 32; each slot costs 18 bytes of RAM) */
+#define MAX_FLEETS  64      /* fleet slots shared by every empire (v1.5: was 48, v1.4.3: was 32; each slot costs 18 bytes of RAM) */
 #define OLD_FLEETS  32      /* the slot count of saves made before 1.4.3 (game_widen converts them) */
+#define MID_FLEETS  48      /* ... and of saves made by 1.4.3 to 1.4.9 */
 #define MAX_SHIP_SPR 32     /* in-flight ship markers on the maps are sprites 1..32 */
 #define BASE_HP     12     /* defense base: stationary gun */
 #define BASE_ATK    5
@@ -95,7 +96,7 @@ enum { OUT_NONE, OUT_BYE, OUT_PEACE, OUT_NOPEACE, OUT_PAID, OUT_BROKE, OUT_REFUS
 
 /* New-game choices */
 enum { MAP_LATTICE, MAP_SPIRAL, MAP_RANDOM, NUM_MAPS };
-enum { SZ_SMALL, SZ_MEDIUM, SZ_LARGE, SZ_HUGE, NUM_SIZES };   /* 16 / 24 / 32 / 48 systems */
+enum { SZ_SMALL, SZ_MEDIUM, SZ_LARGE, SZ_HUGE, SZ_TINY, NUM_SIZES };   /* 16 / 24 / 32 / 48 / 12 systems (TINY is last so old saves keep their size number) */
 enum { RICH_LOW, RICH_NORMAL, RICH_HIGH };
 enum { WIN_CONQUEST, WIN_DIPLOMACY, WIN_EITHER };
 /* How the game ended (Game.outcome) */
@@ -238,8 +239,8 @@ extern uint8_t n_battles;
 extern uint8_t mp_buf[];                 /* link scratch: one order record; on the host between turns [0] = fights kept for the guest, then Battle records */
 #define MP_NBAT ((sizeof(Design) * NUM_SHIPS - 1) / sizeof(Battle))
 uint8_t mp_council(uint8_t vote) BANKED;
-uint16_t save_checksum(const uint8_t *p, uint16_t n);
-void game_widen(void) BANKED;                    /* save.c: turn an old-layout Game (32 fleet slots) sitting in g into the current layout */              /* save.c */
+uint16_t save_checksum(const uint8_t *p, uint16_t n) BANKED;
+void game_widen(uint8_t from) BANKED;                    /* save.c: turn an old-layout Game (32 fleet slots) sitting in g into the current layout */              /* save.c */
 void mp_save(void) BANKED;               /* host: the link extras to go with save_game() */
 extern uint8_t mp_lost;                  /* 1 = a link game dropped: no autosave until a new game or a resume */ /* link: both humans vote; returns the winning race or 0xFF */
 extern uint8_t battle_pos;      /* which battle the scene is showing */
@@ -378,6 +379,7 @@ uint8_t  tfx(uint8_t race, uint8_t fx) BANKED;           /* summed effect value 
 uint16_t mods_unlocked(uint8_t race) BANKED;             /* bitmask of planet modules the race may build */
 uint32_t smods_unlocked(uint8_t race) BANKED;            /* bitmask of ship modules the race may fit */
 uint8_t  tech_has(uint8_t race, uint8_t idx) BANKED;
+uint8_t  colony_need_tech(uint8_t race, uint8_t ptype) BANKED;   /* tech still missing before this planet type can be settled, 0xFF = none */
 uint8_t  tech_idx(uint8_t cat, uint8_t tier, uint8_t opt) BANKED;
 uint16_t tech_tier_cost(uint8_t tier) BANKED;            /* tenths of RP */
 uint8_t  tech_grant(uint8_t race, uint8_t idx) BANKED;   /* 1 = newly acquired */
@@ -471,11 +473,11 @@ uint8_t  can_bombard(uint8_t race) BANKED;
 #define EXPLORED(i) EXPLORED_BY(g.player, i)
 
 /* ---- Save data (save.c) ------------------------------------------------- */
-uint8_t save_exists(void);
-void    save_game(void);
-uint8_t load_game(void);
-void    erase_save(void);
-void    options_load(void);
-void    options_save(void);
+uint8_t save_exists(void) BANKED;
+void    save_game(void) BANKED;
+uint8_t load_game(void) BANKED;
+void    erase_save(void) BANKED;
+void    options_load(void) BANKED;
+void    options_save(void) BANKED;
 
 #endif
