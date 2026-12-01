@@ -9,7 +9,6 @@
  * A opens the build list (scr_build.c) for planets you own. */
 
 static const uint8_t cls_pal[4] = { PAL_DIM, PAL_GREEN, PAL_BLUE, PAL_RED };
-static const char ship_letter[NUM_SHIPS] = { 'F', 'D', 'C', 'S', 'K', 'T' };
 
 static uint8_t mine;
 
@@ -64,18 +63,28 @@ static void draw_build(void)
     text(1, 8, food_txt[st], food_pal[st]);
     if (p->flags & PF_WASTE) text(14, 8, "WASTE!", PAL_GOLD);
 
-    e = b;
-    for (i = 0; i < NUM_SL; i++) {
-        *e++ = sl_name[i][0];
-        e = put_u(e, pct[i]);
-        *e++ = ' ';
+    {   /* colour-coded production split: numbers on row 9, stacked bar on row 14 */
+        uint8_t x = 1, t, cum = 0, prev = 0;
+        uint8_t row[18];
+        text_w(1, 9, "", 19, PAL_UI);
+        for (i = 0; i < NUM_SL; i++) {
+            e = b;
+            *e++ = sl_name[i][0];
+            e = put_u(e, pct[i]);
+            *e = 0;
+            text(x, 9, b, sl_pal[i]);
+            x += (uint8_t)strlen(b) + 1;
+            cum += pct[i];
+            t = (uint8_t)(((uint16_t)cum * 18 + 50) / 100);
+            if (i == NUM_SL - 1) t = 18;
+            while (prev < t) { row[prev] = T_BAR0 + 8; set_pal(1 + prev, 14, 1, 1, sl_pal[i]); prev++; }
+        }
+        set_bkg_tiles(1, 14, 18, 1, row);
     }
-    *e = 0;
-    text_w(1, 9, b, 19, PAL_UI);
 
     if (mod_on(g.sel, MOD_SHIPYARD)) {
         uint8_t eta = ship_eta(g.sel);
-        strcpy(b, ship_info[p->ship].name);
+        design_name(p->owner, p->ship, b);
         if (eta) { strcat(b, " IN "); e = put_u(b + strlen(b), eta); strcpy(e, "T"); }
         else if (!ship_unlocked(p->owner, p->ship)) strcat(b, " LOCKED");
         text_w(1, 10, b, 19, PAL_UI);
@@ -117,9 +126,9 @@ static void draw_build(void)
 
 static void draw_fleet_here(void)
 {
-    char b[24];
+    char b[24], nm[12];
     uint8_t n[NUM_SHIPS];
-    uint8_t i, t, k = 0;
+    uint8_t i, t, k = 0, shown = 0;
 
     for (t = 0; t < NUM_SHIPS; t++) n[t] = 0;
     for (i = 0; i < MAX_FLEETS; i++) {
@@ -128,9 +137,15 @@ static void draw_fleet_here(void)
         for (t = 0; t < NUM_SHIPS; t++) n[t] = (uint8_t)(n[t] + f->n[t]);
     }
     for (t = 0; t < NUM_SHIPS; t++) {
-        b[k++] = ship_letter[t];
+        if (!n[t]) continue;
+        if (shown == 4) { b[k++] = '.'; b[k++] = '.'; break; }
         k = (uint8_t)(fmt_u(b + k, n[t]) - b);
+        design_name(g.player, t, nm);
+        nm[3] = 0;
+        strcpy(b + k, nm);
+        k = (uint8_t)(k + strlen(nm));
         b[k++] = ' ';
+        shown++;
     }
     b[k] = 0;
     text(1, 15, "FLEET HERE", PAL_GOLD);
@@ -184,6 +199,7 @@ void planet_enter(void) BANKED
 
     header(sys_name[g.sel], g.turn);
     art_planet(1, 2, p->type, PAL_BLUE);
+    planet_spin_reset();
     if (p->owner == NO_OWNER) text(6, 2, "UNOWNED", PAL_DIM);
     else                      text(6, 2, race_info[p->owner].name, cls_pal[cls]);
 
@@ -206,6 +222,7 @@ void planet_enter(void) BANKED
 uint8_t planet_update(uint8_t keys, uint8_t pressed) BANKED
 {
     (void)keys;
+    planet_spin_tick(g.planets[g.sel].type);
     if (orb_n) { orb_tick++; orbit_draw(); }
     if (pressed & J_B) {
         uint8_t r = back_to;

@@ -4,14 +4,14 @@
 
 /*
  * Save data lives in cartridge SRAM (MBC5 + RAM + battery, 8 KB):
- *   0xA000  game block    "OGB9" + checksum(2) + Game struct
- *   0xB000  options block "OPT1" + checksum(2) + Options struct
+ *   0xA000  game block    "OG12" + checksum(2) + Game struct
+ *   0xBF00  options block "OPT1" + checksum(2) + Options struct
  * Bump the magic when the Game struct changes so old saves are ignored.
  */
 #define GAME_BASE ((uint8_t *)0xA000)
-#define OPT_BASE  ((uint8_t *)0xB000)
+#define OPT_BASE  ((uint8_t *)0xBF00)
 
-static const uint8_t GAME_MAGIC[4] = { 'O', 'G', 'B', '9' };
+static const uint8_t GAME_MAGIC[4] = { 'O', 'G', '1', '2' };
 static const uint8_t OPT_MAGIC[4]  = { 'O', 'P', 'T', '1' };
 
 static uint16_t checksum(const uint8_t *p, uint16_t n)
@@ -58,10 +58,12 @@ uint8_t save_exists(void)
 
 void save_game(void)
 {
+    if (demo_on) return;                  /* the attract-mode demo never overwrites a real save */
     ENABLE_RAM;
     SWITCH_RAM(0);
     block_write(GAME_BASE, GAME_MAGIC, &g, sizeof(Game));
     DISABLE_RAM;
+    play_save();
 }
 
 uint8_t load_game(void)
@@ -72,6 +74,7 @@ uint8_t load_game(void)
     ok = block_valid(GAME_BASE, GAME_MAGIC, sizeof(Game));
     if (ok) memcpy(&g, GAME_BASE + 6, sizeof(Game));
     DISABLE_RAM;
+    if (ok) play_load();
     return ok;
 }
 

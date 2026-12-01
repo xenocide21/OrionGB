@@ -38,9 +38,9 @@ static void draw_row(uint8_t pos)
     fmt_u(b + 4, (uint16_t)(idx[pos] + 1));
     text(2, y, b, pal);
     if (f->dest == NO_DEST) text_w(9, y, sys_name[f->loc], 8, pal);
-    else { text(9, y, ">", pal); text_w(10, y, sys_name[f->dest], 7, pal); }
+    else { text(9, y, ">", pal == PAL_HILITE ? pal : PAL_BLUE); text_w(10, y, sys_name[f->dest], 7, pal == PAL_HILITE ? pal : PAL_BLUE); }
     fmt_u(b, fleet_total(f));
-    text_rw(17, y, b, 2, pal);
+    text_rw(17, y, b, 2, pal == PAL_HILITE ? pal : PAL_GOLD);
 }
 
 static void draw_detail(void)
@@ -67,29 +67,36 @@ static void draw_detail(void)
         strcat(c, " ");
         fmt_u(c + strlen(c), f->eta);
         strcat(c, f->eta == 1 ? "T" : "T");
-        text_w(1, 14, c, 19, PAL_UI);
+        text_w(1, 14, c, 19, PAL_BLUE);
     }
     {
-        static const char L[NUM_SHIPS] = { 'F', 'D', 'C', 'S', 'K', 'T' };
-        char c[24];
-        uint8_t t, k = 0;
+        char c[34], nm[12];
+        uint8_t t, k = 0, shown = 0;
         for (t = 0; t < NUM_SHIPS; t++) {
-            c[k++] = L[t];
+            if (!f->n[t]) continue;
+            if (shown == 4) { c[k++] = '.'; c[k++] = '.'; break; }
             k = (uint8_t)(fmt_u(c + k, f->n[t]) - c);
+            design_name(f->owner, t, nm);
+            nm[3] = 0;
+            strcpy(c + k, nm);
+            k = (uint8_t)(k + strlen(nm));
             c[k++] = ' ';
+            shown++;
         }
         c[k] = 0;
-        text_w(1, 15, c, 19, PAL_UI);
+        text_w(1, 15, c, 19, PAL_GREEN);
     }
     {
         char c[24];
         uint16_t mh = fleet_maxhp(f);
-        if (f->wound && mh) {
-            uint8_t pct = (uint8_t)(100 - (uint32_t)f->wound * 100 / mh);
+        uint8_t pct = (uint8_t)(mh ? 100 - (uint32_t)f->wound * 100 / mh : 100);
+        if (f->wound || f->ammo < 100) {
             strcpy(c, "HULL ");
             fmt_u(c + 5, pct);
-            strcat(c, "% NEEDS YARD");
-            text_w(1, 16, c, 19, PAL_RED);
+            strcat(c, "% AMMO ");
+            fmt_u(c + strlen(c), f->ammo);
+            strcat(c, "%");
+            text_w(1, 16, c, 19, (f->wound || f->ammo < 30) ? PAL_RED : PAL_GOLD);
         } else {
             text_w(1, 16, "", 19, PAL_UI);
         }

@@ -68,15 +68,22 @@ static uint8_t best_colony_target(uint8_t r, uint8_t from)
 static uint16_t fleet_power(const Fleet *f)
 {
     uint8_t t;
-    uint16_t p = 0;
-    for (t = 0; t < 3; t++) p = (uint16_t)(p + f->n[t] * ship_info[t].atk * ship_info[t].hp);
-    return p;
+    uint32_t p = 0;
+    DStat ds;
+    for (t = 0; t < NUM_SHIPS; t++) {
+        if (!f->n[t]) continue;
+        dstat(f->owner, t, &ds);
+        p += (uint32_t)f->n[t] * ds.power;
+    }
+    p = p * (50 + f->ammo / 2) / 100;                         /* empty magazines weaken a fleet */
+    return (p > 60000) ? 60000 : (uint16_t)p;
 }
 
 static uint16_t defense_power(uint8_t sys, uint8_t owner)
 {
     uint8_t i;
-    uint16_t p = (uint16_t)(g.planets[sys].owner == owner ? g.planets[sys].bases * BASE_ATK * BASE_HP : 0);
+    uint8_t tier = g.races[owner].tier[CAT_SHIPS];
+    uint16_t p = (uint16_t)(g.planets[sys].owner == owner ? g.planets[sys].bases * (BASE_ATK + tier) * (BASE_HP + tier) : 0);
     for (i = 0; i < MAX_FLEETS; i++) {
         Fleet *f = &g.fleets[i];
         if (f->owner == owner && f->loc == sys && f->dest == NO_DEST) p = (uint16_t)(p + fleet_power(f));
@@ -217,6 +224,27 @@ static void ai_muster(uint8_t r)
         for (t = 0; t < 3; t++) cnt[t] = f->n[t];
         cnt[SH_TRANSPORT] = f->n[SH_TRANSPORT];
         fleet_send(i, cap, cnt);
+    }
+}
+
+/* a fleet that has shot away its ammunition flies home to a shipyard to restock */
+static void ai_resupply(uint8_t r)
+{
+    uint8_t i, s, best, bd, d, j;
+    uint8_t cnt[NUM_SHIPS];
+    for (i = 0; i < MAX_FLEETS; i++) {
+        Fleet *f = &g.fleets[i];
+        if (f->owner != r || f->dest != NO_DEST || f->ammo >= 25 || !ARMED(f)) continue;
+        if (g.planets[f->loc].owner == r && mod_on(f->loc, MOD_SHIPYARD)) continue;
+        best = NO_SYS; bd = 255;
+        for (s = 0; s < NUM_SYSTEMS; s++) {
+            if (g.planets[s].owner != r || !mod_on(s, MOD_SHIPYARD)) continue;
+            d = sys_dist(f->loc, s);
+            if (d < bd) { bd = d; best = s; }
+        }
+        if (best == NO_SYS) continue;
+        for (j = 0; j < NUM_SHIPS; j++) cnt[j] = f->n[j];
+        fleet_send(i, best, cnt);
     }
 }
 
@@ -548,10 +576,12 @@ void ai_turn(void) BANKED
         income_now = credits_income(r);
         ai_fleets(r);
         ai_muster(r);
+        ai_resupply(r);
         ai_war(r);
         ai_recall(r);
         ai_production(r);
         ai_tech(r);
+        turn_tick();
     }
     if ((g.turn % 10) == 0) ai_trade();
 }

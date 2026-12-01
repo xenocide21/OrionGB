@@ -18,19 +18,19 @@
  * text into caller buffers) instead of reading the tables.
  */
 
-typedef struct { const char *name; uint8_t fx; uint8_t val; } Tech;
+typedef struct { const char *name; uint8_t fx; uint8_t val; uint8_t smod; } Tech;   /* smod: ship module it unlocks (SM_*), 0 = none */
 
 /* index = category*16 + tier*2 + option */
 static const Tech techs[NUM_TECH] = {
     /* CONSTRUCTION */
-    { "ASSEMBLY LINES",   FX_FACT_OUT, 10 }, { "COMPOSITE ARMOR",  FX_ARMOR, 15 },
+    { "ASSEMBLY LINES",   FX_FACT_OUT, 10 }, { "COMPOSITE ARMOR",  FX_SMOD, 0, SM_COMPOSITE },
     { "ROBOTIC ARMS",     FX_OPS, 1 },       { "ROBO FACTORIES",   FX_UNLOCK, MOD_ROBO },
     { "WASTE SCRUBBERS",  FX_WASTE, 30 },    { "MODULAR HULLS",    FX_SHIP_COST, 15 },
     { "NANO ASSEMBLY",    FX_FACT_COST, 25 },{ "DEFENSE GRID",     FX_BASE_COST, 25 },
-    { "FUSION CORES",     FX_FACT_OUT, 15 }, { "RECYCLER PLANT",  FX_UNLOCK, MOD_RECYCLE },
+    { "FUSION CORES",     FX_FACT_OUT, 15, SM_FUSIONRC }, { "RECYCLER PLANT",  FX_UNLOCK, MOD_RECYCLE },
     { "AUTO DOCKYARDS",   FX_SHIP_COST, 15 },{ "PLANET SHIELD",    FX_UNLOCK, MOD_SHIELD },
-    { "MOLECULAR FAB",    FX_OPS, 1 },       { "ADAMANTIUM",       FX_ARMOR, 20 },
-    { "ZERO WASTE",       FX_WASTE, 50 },    { "AUTOREPAIR",       FX_DEF, 10 },
+    { "MOLECULAR FAB",    FX_OPS, 1 },       { "ADAMANTIUM",       FX_SMOD, 0, SM_ADAMANT },
+    { "ZERO WASTE",       FX_WASTE, 50 },    { "AUTOREPAIR",       FX_SMOD, 0, SM_REPAIR },
     /* PLANETOLOGY */
     { "SOIL ENRICHMENT",  FX_FOOD, 15 },     { "GENE SPLICING",    FX_GROWTH, 15 },
     { "BIODOMES",         FX_UNLOCK, MOD_BIODOME }, { "HYDROPONICS", FX_UNLOCK, MOD_HYDRO },
@@ -41,20 +41,20 @@ static const Tech techs[NUM_TECH] = {
     { "ADV TERRAFORM",    FX_TERRA, 1 },     { "CLIMATE CONTROL",  FX_FOOD, 20 },
     { "GAIA ENGINEERING", FX_TERRA, 1 },     { "BIOSPHERES",       FX_MAXPOP, 15 },
     /* STARSHIPS */
-    { "ION THRUSTERS",    FX_SPEED, 1 },     { "PULSE LASERS",     FX_ATK, 15 },
-    { "DEFLECTORS",       FX_DEF, 10 },      { "MISSILE BAYS",     FX_ATK, 10 },
-    { "FUSION DRIVES",    FX_SPEED, 1 },     { "TITANIUM PLATING", FX_ARMOR, 20 },
-    { "PHASOR ARRAYS",    FX_ATK, 20 },      { "ADV SHIELDS",      FX_DEF, 15 },
-    { "WARP DRIVES",      FX_SPEED, 2 },     { "REACTIVE ARMOR",   FX_ARMOR, 25 },
-    { "PLASMA CANNONS",   FX_ATK, 25 },      { "INERTIAL FIELDS",  FX_DEF, 20 },
-    { "ANTIMATTER",       FX_ATK, 30 },      { "NEUTRONIUM",       FX_ARMOR, 30 },
-    { "HYPERDRIVE",       FX_SPEED, 2 },     { "FLEET DOCTRINE",   FX_ATK, 20 },
+    { "ION THRUSTERS",    FX_SMOD, 0, SM_ION },     { "PULSE LASERS",     FX_SMOD, 0, SM_PULSE },
+    { "DEFLECTORS",       FX_SMOD, 0, SM_DEFLECT },      { "MISSILE BAYS",     FX_SMOD, 0, SM_MISSILE },
+    { "FUSION DRIVES",    FX_SMOD, 0, SM_FUSIONDRV },     { "TITANIUM PLATING", FX_SMOD, 0, SM_TITANIUM },
+    { "PHASOR ARRAYS",    FX_SMOD, 0, SM_PHASOR },      { "ADV SHIELDS",      FX_SMOD, 0, SM_ADVSHD },
+    { "WARP DRIVES",      FX_SMOD, 0, SM_WARP },     { "REACTIVE ARMOR",   FX_SMOD, 0, SM_REACTIVE },
+    { "PLASMA CANNONS",   FX_SMOD, 0, SM_PLASMA },      { "INERTIAL FIELDS",  FX_SMOD, 0, SM_INERTIAL },
+    { "ANTIMATTER",       FX_SMOD, 0, SM_ANTIMAT },      { "NEUTRONIUM",       FX_SMOD, 0, SM_NEUTRON },
+    { "HYPERDRIVE",       FX_SMOD, 0, SM_HYPER },     { "ZERO POINT",       FX_SMOD, 0, SM_ZEROPT },
     /* COMPUTERS */
-    { "BATTLE COMPUTER",  FX_ATK, 10 },      { "ROBOTIC CONTROL",  FX_OPS, 1 },
+    { "BATTLE COMPUTER",  FX_SMOD, 0, SM_TARGET },      { "ROBOTIC CONTROL",  FX_OPS, 1 },
     { "BANKING NETWORK",  FX_UNLOCK, MOD_BANK }, { "DEEP SCANNER", FX_UNLOCK, MOD_SCANNER },
-    { "ECM JAMMERS",      FX_DEF, 10 },      { "DIPLO NETWORK",    FX_UNLOCK, MOD_DIPLO },
+    { "ECM JAMMERS",      FX_SMOD, 0, SM_ECM },      { "DIPLO NETWORK",    FX_UNLOCK, MOD_DIPLO },
     { "RESEARCH NETS",    FX_RP, 15 },       { "INFO EXCHANGE",    FX_DIPLO, 1 },
-    { "STOCK EXCHANGE",   FX_UNLOCK, MOD_STOCK }, { "NEURAL LINK", FX_OPS, 1 },
+    { "STOCK EXCHANGE",   FX_UNLOCK, MOD_STOCK }, { "NEURAL LINK", FX_OPS, 1, SM_NEURAL },
     { "RESEARCH LABS",    FX_UNLOCK, MOD_LAB }, { "STELLAR SCAN",  FX_SCAN, 2 },
     { "AI CORE",          FX_RP, 25 },       { "TRADE NETWORK",    FX_CREDITS, 25 },
     { "SENTIENT NET",     FX_RP, 30 },       { "MASTER COMPUTER",  FX_PROD, 10 }
@@ -64,11 +64,11 @@ static const char *const fx_label[NUM_FX] = {
     "", "FACT OUTPUT", "FACTORY COST", "SHIP COST", "BASE COST", "FACT WASTE", "FACTORY OPS",
     "SHIP ARMOR", "DAMAGE TAKEN", "ATTACK", "SHIP SPEED", "POP GROWTH", "FOOD OUTPUT",
     "TERRAFORM", "PRODUCTION", "RESEARCH", "TAX INCOME", "SCAN RANGE", "DIPLOMACY",
-    "MAX POP", ""
+    "MAX POP", "", ""
 };
 /* 1 = percent, 0 = plain number; bit 1 (value 2) = shown as a reduction */
 static const uint8_t fx_kind[NUM_FX] = {
-    0, 1, 3, 3, 3, 3, 0, 1, 3, 1, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0
+    0, 1, 3, 3, 3, 3, 0, 1, 3, 1, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0
 };
 
 typedef struct { const char *name; const char *l1; const char *l2; uint16_t cost; uint8_t upkeep; } ModInfo;
@@ -105,12 +105,14 @@ uint8_t  mod_upkeep(uint8_t m) BANKED { return mods[m].upkeep; }
 
 static uint8_t  fxc[NUM_RACES][NUM_FX];
 static uint16_t unl[NUM_RACES];
+static uint32_t sunl[NUM_RACES];
 
 void fx_refresh(void) BANKED
 {
     uint8_t r, c, b;
     for (r = 0; r < NUM_RACES; r++) {
         uint16_t u = (uint16_t)(1u << MOD_SHIPYARD);
+        uint32_t su = (1UL << SM_MASS) | (1UL << SM_STEEL) | (1UL << SM_REACTOR) | (1UL << SM_AMMO) | (1UL << SM_CAP);
         memset(fxc[r], 0, NUM_FX);
         for (c = 0; c < NUM_CATS; c++) {
             for (b = 0; b < TIERS * 2; b++) {
@@ -118,17 +120,22 @@ void fx_refresh(void) BANKED
                 uint16_t sum;
                 if (!((g.races[r].own[c] >> b) & 1)) continue;
                 t = &techs[c * 16 + b];
+                if (t->smod) su |= (1UL << t->smod);
+                if (t->fx == FX_SMOD) continue;
                 if (t->fx == FX_UNLOCK) { u |= (uint16_t)(1u << t->val); continue; }
                 sum = (uint16_t)(fxc[r][t->fx] + t->val);
                 fxc[r][t->fx] = (sum > 250) ? 250 : (uint8_t)sum;
             }
         }
         unl[r] = u;
+        sunl[r] = su;
     }
+    ai_designs_refresh();
 }
 
 uint8_t tfx(uint8_t race, uint8_t fx) BANKED { return fxc[race][fx]; }
 uint16_t mods_unlocked(uint8_t race) BANKED { return unl[race]; }
+uint32_t smods_unlocked(uint8_t race) BANKED { return sunl[race]; }
 
 /* ---- Ownership and research ------------------------------------------------------------ */
 
@@ -170,6 +177,11 @@ void tech_fx_text(uint8_t idx, char *out) BANKED
     if (t->fx == FX_UNLOCK) {
         strcpy(out, "NEW ");
         strcat(out, mods[t->val].name);
+        return;
+    }
+    if (t->fx == FX_SMOD) {
+        strcpy(out, "NEW ");
+        smod_name(t->smod, out + 4);
         return;
     }
     *e++ = (fx_kind[t->fx] & 2) ? '-' : '+';

@@ -13,16 +13,48 @@ static uint8_t is_cgb;
  * Each row: color0 (bg), color1 (lines), color2 (accent), color3 (ink).
  * RGB() takes 0..31 per channel.
  */
-static const palette_color_t bg_palettes[8 * 4] = {
-    /* 0 UI     */ RGB(1,1,5), RGB(8,8,15), RGB(17,21,29), RGB(30,30,31),
-    /* 1 DIM    */ RGB(1,1,5), RGB(8,8,15), RGB(17,21,29), RGB(19,19,25),
-    /* 2 GREEN  */ RGB(1,1,5), RGB(8,8,15), RGB(17,21,29), RGB( 6,28, 8),
-    /* 3 BLUE   */ RGB(1,1,5), RGB(8,8,15), RGB(17,21,29), RGB( 8,20,31),
-    /* 4 RED    */ RGB(1,1,5), RGB(8,8,15), RGB(17,21,29), RGB(31, 8, 6),
-    /* 5 GOLD   */ RGB(1,1,5), RGB(8,8,15), RGB(17,21,29), RGB(31,27, 6),
-    /* 6 HILITE */ RGB(17,21,29), RGB(9,11,20), RGB(9,11,20), RGB( 1, 1, 5),
-    /* 7 HEADER */ RGB(7,7,14), RGB(12,12,20), RGB(20,22,28), RGB(31,31,31)
+/* Race themes (CGB): every race has its own interface colors. The chrome (background, frame lines, header bar,
+ * selection bar, gold accents) follows the race; green / blue / red keep their meaning (yours / friendly or info /
+ * enemy or bad) on every theme. Terran is the original look. */
+typedef struct {
+    palette_color_t bg, line, light, ink, dim, accent, head0, head1, headl;
+} Theme;
+
+static const Theme themes[6] = {
+    /* Terran    navy + gold   */ { RGB( 1, 1, 5), RGB( 8, 8,15), RGB(17,21,29), RGB(30,30,31), RGB(19,19,25), RGB(31,27, 6), RGB( 7, 7,14), RGB(12,12,20), RGB(20,22,28) },
+    /* Cogwright steel + amber */ { RGB( 1, 4, 5), RGB( 6,12,14), RGB(14,24,26), RGB(28,31,31), RGB(16,22,23), RGB(31,20, 3), RGB( 4, 9,11), RGB( 8,15,18), RGB(18,26,28) },
+    /* Sskar     emerald + sun */ { RGB( 1, 5, 2), RGB( 7,14, 7), RGB(16,27,14), RGB(29,31,27), RGB(17,23,16), RGB(30,29, 4), RGB( 5,11, 5), RGB( 9,17, 9), RGB(19,28,16) },
+    /* Ursari    umber + honey */ { RGB( 4, 2, 1), RGB(13, 8, 4), RGB(24,17,10), RGB(31,29,24), RGB(23,18,13), RGB(31,27, 8), RGB(11, 6, 3), RGB(17,11, 6), RGB(27,20,13) },
+    /* Panthari  violet + rose */ { RGB( 3, 1, 6), RGB(11, 6,16), RGB(23,16,29), RGB(31,29,31), RGB(21,17,25), RGB(31,12,22), RGB( 9, 4,14), RGB(15, 9,21), RGB(25,19,30) },
+    /* Corvari   slate + coral */ { RGB( 2, 2, 3), RGB(10,10,13), RGB(22,22,27), RGB(30,30,31), RGB(20,20,24), RGB(31,14,10), RGB( 8, 8,11), RGB(14,14,18), RGB(24,24,28) }
 };
+
+static palette_color_t bg_pal[8 * 4];
+static uint8_t base_race;               /* the theme a screen starts with (the player's race; Terran on menus) */
+
+static void build_palettes(uint8_t race)
+{
+    const Theme *t = &themes[race < 6 ? race : 0];
+    uint8_t i;
+    for (i = 0; i < 6; i++) { bg_pal[i * 4] = t->bg; bg_pal[i * 4 + 1] = t->line; bg_pal[i * 4 + 2] = t->light; }
+    bg_pal[0 * 4 + 3] = t->ink;
+    bg_pal[1 * 4 + 3] = t->dim;
+    bg_pal[2 * 4 + 3] = RGB( 6,28, 8);
+    bg_pal[3 * 4 + 3] = RGB( 8,20,31);
+    bg_pal[4 * 4 + 3] = RGB(31, 8, 6);
+    bg_pal[5 * 4 + 3] = t->accent;
+    bg_pal[6 * 4 + 0] = t->light; bg_pal[6 * 4 + 1] = t->bg; bg_pal[6 * 4 + 2] = t->bg; bg_pal[6 * 4 + 3] = t->bg;
+    bg_pal[7 * 4 + 0] = t->head0; bg_pal[7 * 4 + 1] = t->head1; bg_pal[7 * 4 + 2] = t->headl; bg_pal[7 * 4 + 3] = RGB(31,31,31);
+}
+
+void theme_use(uint8_t race)
+{
+    if (!is_cgb) return;
+    build_palettes(race);
+    set_bkg_palette(0, 8, bg_pal);
+}
+
+void theme_base(uint8_t race) { base_race = race; }
 
 static const palette_color_t spr_palettes[5 * 4] = {
     /* 0 cursor  */ RGB(0,0,0), RGB(0,0,0), RGB(0,0,0), RGB(31,27,6),
@@ -32,12 +64,42 @@ static const palette_color_t spr_palettes[5 * 4] = {
     /* 4 enemy   */ RGB(0,0,0), RGB(31, 8, 6), RGB(31, 8, 6), RGB(31,24,22)
 };
 
+static const uint16_t race_col[6] = {
+    RGB(10, 22, 31), RGB(10, 28, 26), RGB( 8, 28,  8), RGB(27, 17,  8), RGB(31, 12, 22), RGB(31, 14, 10)
+};
+uint16_t race_color(uint8_t race) { return race_col[race < 6 ? race : 0]; }
+
+void bg_flash(uint16_t c)
+{
+    uint8_t i;
+    if (is_cgb) for (i = 0; i < 8; i++) set_bkg_palette_entry(i, 0, c);
+}
+
+void bg_flash_end(void)
+{
+    uint8_t i;
+    if (is_cgb) for (i = 0; i < 8; i++) set_bkg_palette_entry(i, 0, bg_pal[i * 4]);
+}
+
+void pal_ink(uint8_t slot, uint16_t ink)
+{
+    uint8_t k;
+    if (!is_cgb) return;
+    for (k = 0; k < 3; k++) bg_pal[slot * 4 + k] = bg_pal[k];
+    bg_pal[slot * 4 + 3] = ink;
+    set_bkg_palette(slot, 1, &bg_pal[slot * 4]);
+}
+
+void spr_pal_load(uint8_t slot, const uint16_t *colors4) { if (is_cgb) set_sprite_palette(slot, 1, colors4); }
+void spr_pal_reset(void) { if (is_cgb) set_sprite_palette(0, 5, spr_palettes); }
+
 void gfx_init(void)
 {
     is_cgb = (_cpu == CGB_TYPE);
 
     if (is_cgb) {
-        set_bkg_palette(0, 8, bg_palettes);
+        build_palettes(base_race);
+        set_bkg_palette(0, 8, bg_pal);
         set_sprite_palette(0, 5, spr_palettes);
     } else {
         /* original Game Boy: color 0 = black ... color 3 = white */
@@ -110,7 +172,7 @@ void screen_reset(void)
         for (y = 0; y < 32; y++) set_bkg_tiles(0, y, 32, 1, row);   /* attrs = 0 (pal 0) */
         VBK_REG = 0;
     }
-    if (is_cgb) set_bkg_palette(0, 8, bg_palettes);   /* undo per-screen palette overrides */
+    if (is_cgb) { build_palettes(base_race); set_bkg_palette(0, 8, bg_pal); }   /* undo per-screen palette overrides */
     move_bkg(0, 0);
     HIDE_WIN;
     for (i = 0; i < 40; i++) hide_sprite(i);       /* cursor + ship markers */
@@ -172,6 +234,8 @@ void vline(uint8_t x, uint8_t y, uint8_t h)
     fill(x, y, 1, h, T_VLINE, PAL_UI);
 }
 
+const uint8_t sl_pal[5] = { PAL_RED, PAL_BLUE, PAL_GOLD, PAL_GREEN, PAL_UI };
+
 void bar(uint8_t x, uint8_t y, uint8_t w, uint8_t pct, uint8_t pal)
 {
     uint8_t buf[8];
@@ -218,6 +282,18 @@ void footer(const char *s)
 {
     fill(0, SCREEN_H - 1, SCREEN_W, 1, T_BLANK, PAL_HEAD);
     text((uint8_t)(strlen(s) > SCREEN_W - 1 ? 0 : 1), SCREEN_H - 1, s, PAL_HEAD);     /* a 20-character message uses the whole row */
+}
+
+/* End-turn progress: "PROCESSING" and a bar that fills as each stage of the turn completes. */
+void turn_progress(void)
+{
+    char b[24];
+    uint8_t i, n = prog_total ? (uint8_t)((uint16_t)prog_n * 8 / prog_total) : 0;
+    if (n > 8) n = 8;
+    strcpy(b, "PROCESSING ");
+    for (i = 0; i < 8; i++) b[11 + i] = (i < n) ? '>' : '.';
+    b[19] = 0;
+    footer(b);
 }
 
 /* ---- Window layer ------------------------------------------------------- */
@@ -322,47 +398,8 @@ void cursor_hide(void)
     hide_sprite(0);
 }
 
-/* ---- Big logo letters ----------------------------------------------------
- * Each letter is the font glyph scaled 2x, built into 4 tiles at T_LOGO.
- * Letters supported: O R I N G B   (index = position in LOGO_CHARS)
- */
+/* ---- Big logo letters: logo_build() lives in logo.c (banked); drawing stays here so string literals stay reachable ---- */
 static const char LOGO_CHARS[] = "ORINGB";
-
-static uint8_t double_bits(uint8_t nibble)     /* 4 bits -> 8 bits, each doubled */
-{
-    uint8_t out = 0, i;
-    for (i = 0; i < 4; i++) {
-        if (nibble & (8 >> i)) out |= (uint8_t)(3 << (6 - 2 * i));
-    }
-    return out;
-}
-
-void logo_build(void)
-{
-    uint8_t src[16];
-    uint8_t dst[64];
-    uint8_t k, r, t;
-
-    for (k = 0; k < 6; k++) {
-        get_bkg_data((uint8_t)(glyph(LOGO_CHARS[k])), 1, src);
-        for (t = 0; t < 64; t++) dst[t] = 0;
-        /* tile order: TL, TR, BL, BR */
-        for (r = 0; r < 8; r++) {
-            uint8_t bits = src[r * 2];              /* low plane = pixels (font ink is color 3) */
-            uint8_t row_hi = double_bits(bits >> 4);
-            uint8_t row_lo = double_bits(bits & 0x0F);
-            uint8_t half = (r < 4) ? 0 : 2;         /* top or bottom tile pair */
-            uint8_t drow = (uint8_t)((r & 3) * 2);  /* destination row (two rows per source row) */
-            uint8_t j;
-            for (j = 0; j < 2; j++) {
-                uint8_t o = (uint8_t)((drow + j) * 2);
-                dst[(half + 0) * 16 + o] = row_hi;  dst[(half + 0) * 16 + o + 1] = row_hi;
-                dst[(half + 1) * 16 + o] = row_lo;  dst[(half + 1) * 16 + o + 1] = row_lo;
-            }
-        }
-        set_bkg_data((uint8_t)(T_LOGO + k * 4), 4, dst);
-    }
-}
 
 void logo_draw(uint8_t x, uint8_t y, const char *s, uint8_t pal)
 {
@@ -378,6 +415,7 @@ void logo_draw(uint8_t x, uint8_t y, const char *s, uint8_t pal)
         set_pal(x, y, 2, 2, pal);
     }
 }
+
 
 /* ---- Number formatting (avoids pulling in printf) ------------------------ */
 

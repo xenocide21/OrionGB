@@ -96,7 +96,7 @@ static void draw_detail(void)
     c[0] = 0;
     switch (row) {
     case SL_SHIP:
-        strcpy(b, ship_info[p->ship].name);
+        design_name(o, p->ship, b);
         strcat(b, " ");
         fmt_tenths(b + strlen(b), ship_cost(o, p->ship));
         if (!mod_on(g.sel, MOD_SHIPYARD)) strcpy(c, "NO SHIPYARD: ->RSV");

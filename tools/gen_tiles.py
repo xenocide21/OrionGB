@@ -219,6 +219,18 @@ BOOM3 = [
     "3......3", "..3..3..", "....2...", "3.2..2.3",
     "...2....", "..3..3..", "3......3", "........",
 ]
+MOON_L = [
+    "........", "..3322..", ".333222.", ".332222.",
+    ".222211.", ".222111.", "..2211..", "........",
+]
+MOON_M = [
+    "........", "........", "...33...", "..3322..",
+    "..3221..", "...21...", "........", "........",
+]
+MOON_S = [
+    "........", "........", "........", "...3....",
+    "..322...", "...2....", "........", "........",
+]
 TURRET = [
     "........", "....3...", "...33...", "..3333..",
     "..3333..", ".333333.", "33333333", "........",
@@ -255,7 +267,7 @@ with open(out_path, "w") as f:
     f.write("#ifndef TILES_DATA_H\n#define TILES_DATA_H\n#include <stdint.h>\n\n")
     f.write("#define UI_TILE_COUNT %d\n\n" % len(UI_TILES))
     f.write(emit("ui_tiles", UI_TILES) + "\n\n")
-    f.write(emit("cursor_tile", [("CURSOR", CURSOR), ("SHIP A", SHIP_A), ("SHIP B", SHIP_B), ("FIGHTER", FIGHTER), ("DESTROYER", DESTROYER), ("CRUISER", CRUISER), ("LASER", LASER), ("BOOM1", BOOM1), ("BOOM2", BOOM2), ("BOOM3", BOOM3), ("TURRET", TURRET)]) + "\n\n#endif\n")
+    f.write(emit("cursor_tile", [("CURSOR", CURSOR), ("SHIP A", SHIP_A), ("SHIP B", SHIP_B), ("FIGHTER", FIGHTER), ("DESTROYER", DESTROYER), ("CRUISER", CRUISER), ("LASER", LASER), ("BOOM1", BOOM1), ("BOOM2", BOOM2), ("BOOM3", BOOM3), ("TURRET", TURRET), ("MOON L", MOON_L), ("MOON M", MOON_M), ("MOON S", MOON_S)]) + "\n\n#endif\n")
 
 print("wrote", os.path.normpath(out_path), "-", len(UI_TILES), "ui tiles")
 for name, rows in UI_TILES[:14]:

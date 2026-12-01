@@ -233,7 +233,7 @@ static void begin_shot(uint8_t s)
         logo_draw(5, 4, "ORION", PAL_GOLD);
         logo_draw(8, 7, "GB", PAL_UI);
         text(0, 16, "UNOFFICIAL FAN GAME", PAL_DIM);
-        text(0, 17, "NON-COMMERCIAL V1.12", PAL_DIM);
+        text(0, 17, VERSION_TXT, PAL_DIM);
         spd_base = 2;
     } else {
         win_fill(0, 0, SCREEN_W, 2, T_BLANK, PAL_UI);

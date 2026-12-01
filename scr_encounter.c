@@ -28,6 +28,7 @@ static void draw_mood(void)
 {
     uint8_t r = g.enc_race;
     text_w(6, 3, rel_name[g.races[r].rel], 14, PAL_UI);
+    art_mood(r, g.races[r].attitude);
     text(6, 4, "MOOD", PAL_DIM);
     bar(11, 4, 8, g.races[r].attitude, g.races[r].attitude >= 50 ? PAL_GREEN : PAL_RED);
 }
@@ -158,6 +159,7 @@ void encounter_enter(void) BANKED
     music_play(TRK_RACE(r));
 
     header("ENCOUNTER", g.turn);
+    theme_use(r);                      /* their colors for the whole screen */
     art_portrait(1, 2, r, PAL_BLUE);
     text(6, 2, race_info[r].name, PAL_GOLD);
     draw_mood();

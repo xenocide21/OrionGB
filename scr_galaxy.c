@@ -24,18 +24,20 @@
 
 static const uint8_t cls_pal[4] = { PAL_DIM, PAL_GREEN, PAL_BLUE, PAL_RED };
 
-#define MENU_COUNT 7
+#define MENU_COUNT 9
 #define MENU_W 13
-#define MENU_H 10
+#define MENU_H 12
 static const char *const menu_items[MENU_COUNT] = {
-    "FLEETS", "COLONIES", "TECH", "DIPLOMACY", "END TURN", "SAVE GAME", "QUIT"
+    "FLEETS", "COLONIES", "TECH", "DESIGN", "DIPLOMACY", "END TURN", "SAVE GAME", "STAR MAP", "QUIT"
 };
 static uint8_t menu_open;
 static uint8_t menu_sel;
 static uint8_t msg_timer;
 static uint8_t cam_x, cam_y;     /* world coordinate of the viewport corner */
+static uint8_t cur_x, cur_y;     /* free cursor, world coordinate */
+static uint8_t over;             /* system under the cursor, or NO_SYS in open space */
 
-#define FOOTER_TEXT "+:SEL A:ZOOM B:MENU"
+#define FOOTER_TEXT "+:MOVE A:ZOOM B:MENU"
 
 /* ---- Drawing ---------------------------------------------------------------- */
 
@@ -124,19 +126,19 @@ static void ships_draw(void)
 
 static void cursor_update(void)
 {
-    cursor_show(MAP_X0 + sys_x[g.sel] - cam_x, MAP_Y0 + sys_y[g.sel] - cam_y);
+    cursor_show(MAP_X0 + cur_x - cam_x, MAP_Y0 + cur_y - cam_y);
     ships_draw();
 }
 
 /* Scroll if the cursor drifted to the edge of the viewport. Returns 1 if the map was redrawn. */
 static uint8_t follow_cursor(uint8_t force)
 {
-    uint8_t sx = (uint8_t)(sys_x[g.sel] - cam_x), sy = (uint8_t)(sys_y[g.sel] - cam_y);
+    uint8_t sx = (uint8_t)(cur_x - cam_x), sy = (uint8_t)(cur_y - cam_y);
     uint8_t nx = cam_x, ny = cam_y;
-    uint8_t out = (sys_x[g.sel] < cam_x || sys_x[g.sel] >= cam_x + VIEW_W ||
-                   sys_y[g.sel] < cam_y || sys_y[g.sel] >= cam_y + VIEW_H);
-    if (force || out || sx < 1 || sx > VIEW_W - 2) nx = clamp_cam(sys_x[g.sel], VIEW_W / 2, VIEW_W, WORLD_W);
-    if (force || out || sy < 1 || sy > VIEW_H - 2) ny = clamp_cam(sys_y[g.sel], VIEW_H / 2, VIEW_H, WORLD_H);
+    uint8_t out = (cur_x < cam_x || cur_x >= cam_x + VIEW_W ||
+                   cur_y < cam_y || cur_y >= cam_y + VIEW_H);
+    if (force || out || (sx < 1 && cam_x > 0) || (sx > VIEW_W - 2 && cam_x + VIEW_W < WORLD_W)) nx = clamp_cam(cur_x, VIEW_W / 2, VIEW_W, WORLD_W);
+    if (force || out || (sy < 1 && cam_y > 0) || (sy > VIEW_H - 2 && cam_y + VIEW_H < WORLD_H)) ny = clamp_cam(cur_y, VIEW_H / 2, VIEW_H, WORLD_H);
     if (nx == cam_x && ny == cam_y) return 0;
     cam_x = nx;
     cam_y = ny;
@@ -166,7 +168,14 @@ static void draw_panel(void)
     uint8_t cls = sys_class(i);
     char b[12];
 
-    if (!EXPLORED(i)) {
+    if (over == NO_SYS) {
+        text_w(PANEL_X, 2, "EMPTY", PANEL_W, PAL_DIM);
+        text_w(PANEL_X, 3, "DEEP SPACE", PANEL_W, PAL_DIM);
+        text_w(PANEL_X, 5, "", PANEL_W, PAL_UI);
+        text_w(PANEL_X, 6, "", PANEL_W, PAL_UI);
+        text_w(PANEL_X, 7, "", PANEL_W, PAL_UI);
+        text_w(PANEL_X, 8, "", PANEL_W, PAL_UI);
+    } else if (!EXPLORED(i)) {
         text_w(PANEL_X, 2, "UNKNOWN", PANEL_W, PAL_DIM);
         text_w(PANEL_X, 3, "NOT SEEN", PANEL_W, PAL_DIM);
         text_w(PANEL_X, 5, "", PANEL_W, PAL_UI);
@@ -192,9 +201,9 @@ static void draw_panel(void)
         }
     }
     if (ord.active && ord.reloc) {
-        stat_row(9, "RELOC", p->owner == g.player ? "OK" : "-");
+        stat_row(9, "RELOC", (over != NO_SYS && p->owner == g.player) ? "OK" : "-");
     } else if (ord.active) {
-        uint8_t eta = fleet_eta(ord.fleet, i, ord.cnt);
+        uint8_t eta = over == NO_SYS ? 0 : fleet_eta(ord.fleet, i, ord.cnt);
         if (eta) { fmt_u(b, eta); stat_row(9, "ETA", b); }
         else     stat_row(9, "ETA", "-");
     } else {
@@ -275,6 +284,7 @@ static void do_end_turn(void)
     char b[24];
     uint8_t seen[EXPLORED_BYTES];
     memcpy(seen, g.races[g.player].explored, EXPLORED_BYTES);
+    footer("PROCESSING");
     game_end_turn();
     header_turn(g.turn);
     if (memcmp(seen, g.races[g.player].explored, EXPLORED_BYTES)) {            /* a scout found something: redraw the map */
@@ -291,7 +301,7 @@ static void do_end_turn(void)
     }
     strcpy(b, "TURN ");
     fmt_u(b + 5, g.turn);
-    if (opt.autosave) strcat(b, " - SAVED");
+    if (opt.autosave && !demo_on) strcat(b, " - SAVED");
     say(b);
 }
 
@@ -323,10 +333,12 @@ static uint8_t menu_update(uint8_t pressed)
         case 0: close_menu(); return SCR_FLEET;
         case 1: close_menu(); return SCR_COLONIES;
         case 2: close_menu(); return SCR_TECH;
-        case 3: close_menu(); return SCR_DIPLO;
-        case 4: close_menu(); do_end_turn(); return after_turn();
-        case 5: close_menu(); save_game(); say("GAME SAVED"); break;
-        case 6: close_menu(); return SCR_TITLE;
+        case 3: close_menu(); return SCR_DESIGN;
+        case 4: close_menu(); return SCR_DIPLO;
+        case 5: close_menu(); do_end_turn(); return after_turn();
+        case 6: close_menu(); save_game(); say("GAME SAVED"); break;
+        case 7: close_menu(); return SCR_STARMAP;
+        case 8: close_menu(); return SCR_TITLE;
         }
     }
     return SCR_STAY;
@@ -363,10 +375,28 @@ static void move_selection(uint8_t dir)
     }
     if (best != NO_SYS) {
         g.sel = best;
+        cur_x = sys_x[best]; cur_y = sys_y[best]; over = best;
         follow_cursor(0);
         cursor_update();
         draw_panel();
     }
+}
+
+/* Free cursor: one tile per step in any of 8 directions, anywhere in the galaxy. */
+static void move_cursor(uint8_t m)
+{
+    uint8_t i, nx = cur_x, ny = cur_y;
+    if ((m & J_LEFT)  && nx > 0)           nx--;
+    if ((m & J_RIGHT) && nx < WORLD_W - 1) nx++;
+    if ((m & J_UP)    && ny > 0)           ny--;
+    if ((m & J_DOWN)  && ny < WORLD_H - 1) ny++;
+    if (nx == cur_x && ny == cur_y) return;
+    cur_x = nx; cur_y = ny;
+    over = NO_SYS;
+    for (i = 0; i < NUM_SYSTEMS; i++) if (sys_x[i] == nx && sys_y[i] == ny) { over = i; g.sel = i; break; }
+    follow_cursor(0);
+    cursor_update();
+    draw_panel();
 }
 
 /* ---- Screen interface ----------------------------------------------------------- */
@@ -375,15 +405,15 @@ void galaxy_enter(void) BANKED
 {
     menu_open = 0;
     msg_timer = 0;
-    cam_x = clamp_cam(sys_x[g.sel], VIEW_W / 2, VIEW_W, WORLD_W);
-    cam_y = clamp_cam(sys_y[g.sel], VIEW_H / 2, VIEW_H, WORLD_H);
+    cur_x = sys_x[g.sel]; cur_y = sys_y[g.sel]; over = g.sel;
+    dpad_reset();
+    cam_x = clamp_cam(cur_x, VIEW_W / 2, VIEW_W, WORLD_W);
+    cam_y = clamp_cam(cur_y, VIEW_H / 2, VIEW_H, WORLD_H);
     draw_all();
 }
 
 uint8_t galaxy_update(uint8_t keys, uint8_t pressed) BANKED
 {
-    (void)keys;
-
     if (g.council && !ord.active && !menu_open) return SCR_COUNCIL;                  /* e.g. just loaded a save */
     if (g.enc_kind != ENC_NONE && !ord.active && !menu_open) return SCR_ENCOUNTER;   /* e.g. just loaded a save */
 
@@ -392,10 +422,16 @@ uint8_t galaxy_update(uint8_t keys, uint8_t pressed) BANKED
     if (menu_open) return menu_update(pressed);
     if ((++tick & 15) == 0) ships_draw();
 
-    if (pressed & J_UP)    move_selection(J_UP);
-    if (pressed & J_DOWN)  move_selection(J_DOWN);
-    if (pressed & J_LEFT)  move_selection(J_LEFT);
-    if (pressed & J_RIGHT) move_selection(J_RIGHT);
+    if (demo_on) {                                   /* the attract demo is recorded for snapping */
+        if (pressed & J_UP)    move_selection(J_UP);
+        if (pressed & J_DOWN)  move_selection(J_DOWN);
+        if (pressed & J_LEFT)  move_selection(J_LEFT);
+        if (pressed & J_RIGHT) move_selection(J_RIGHT);
+    } else {
+        uint8_t st = dpad_step(keys);
+        if (st) move_cursor(st);
+    }
+    if ((pressed & J_A) && over == NO_SYS && !menu_open) { say("NO STAR HERE"); return SCR_STAY; }
 
     if (ord.active && ord.reloc) {                   /* choosing where a planet's new ships go */
         if (pressed & J_B) { ord.active = 0; ord.reloc = 0; g.sel = ord.fleet; return SCR_BUILD; }
@@ -428,6 +464,7 @@ uint8_t galaxy_update(uint8_t keys, uint8_t pressed) BANKED
         say("NOT SCOUTED YET");
     }
     if (pressed & J_B) open_menu();
+    if ((pressed & J_SELECT) && !ord.active) return SCR_STARMAP;
     if (pressed & J_START) { do_end_turn(); return after_turn(); }
     return SCR_STAY;
 }

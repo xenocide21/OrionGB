@@ -6,6 +6,9 @@ Options opt;
 Order ord;
 uint8_t back_to = SCR_GALAXY;
 char ev_text[24];
+uint8_t demo_on;                   /* 1 while the attract-mode demo is playing */
+uint8_t prog_n, prog_total;        /* end-turn progress (drawn by progress_hook when set) */
+void (*progress_hook)(void);
 
 /* ---- Star systems ----------------------------------------------------------
  * Positions are tile coordinates inside the map area on the galaxy screen.
@@ -58,19 +61,6 @@ const RaceInfo race_info[NUM_RACES] = {
 const uint8_t ai_base[NUM_RACES] = { 50, 55, 30, 45, 40, 45 };
 
 const char *const rel_name[4] = { "WAR", "NEUTRAL", "PEACE", "ALLIED" };
-
-/* ---- Ships ------------------------------------------------------------------
- * Combat triangle: FIGHTER > CRUISER > DESTROYER > FIGHTER.
- * cost in tenths of PP, speed in tiles per turn.
- */
-const ShipInfo ship_info[NUM_SHIPS] = {
-    { "FIGHTER",   150, 3,  4, 5, 0, "BEATS CRUISERS.",    "CHEAP, FAST SWARM." },
-    { "DESTROYER", 300, 5,  8, 4, 1, "BEATS FIGHTERS.",    "NEEDS STARSHIPS 1." },
-    { "CRUISER",   600, 9, 16, 3, 3, "BEATS DESTROYERS.",  "NEEDS STARSHIPS 3." },
-    { "SCOUT",      80, 0,  2, 7, 0, "FAST. REVEALS",      "NEARBY SYSTEMS." },
-    { "COLONIZER", 500, 0,  6, 3, 0, "FOUNDS A COLONY ON", "A FREE SYSTEM." },
-    { "TRANSPORT", 250, 0,  6, 3, 0, "MOVES 1.0 POP EACH", "TO OTHER PLANETS." }
-};
 
 /* ---- Production ratio bars, technology categories, mineral wealth --------------- */
 const char *const sl_name[NUM_SL] = { "SHIP", "DEF", "IND", "ECO", "TECH" };

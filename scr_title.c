@@ -12,6 +12,9 @@
 static uint8_t sel;
 static uint8_t has_save;
 static uint8_t notice;       /* 1 = last CONTINUE failed */
+static uint8_t spin_t, spin_frame, spin_pos;   /* Saturn rotation */
+#define SPIN_EVERY 20        /* frames between rotation steps (16 steps = one turn) */
+#define SPIN_CHUNK 6         /* tiles copied per frame */
 
 static const char *const items[3] = { "NEW GAME", "CONTINUE", "OPTIONS" };
 
@@ -62,9 +65,11 @@ void title_enter(void) BANKED
     logo_draw(1, 5, "GB", PAL_UI);
 
     for (i = 0; i < 3; i++) draw_item(i);
+    spin_t = 0; spin_frame = 0; spin_pos = 255;
+    moons_init();
 
     text(0, 16, "UNOFFICIAL FAN GAME", PAL_DIM);
-    text(0, 17, "NON-COMMERCIAL V1.12", PAL_DIM);
+    text(0, 17, VERSION_TXT, PAL_DIM);
 }
 
 static uint8_t step(int8_t dir)
@@ -80,6 +85,11 @@ uint8_t title_update(uint8_t keys, uint8_t pressed) BANKED
 {
     uint8_t old = sel;
     (void)keys;
+
+    /* motion: Saturn turns, its moons orbit */
+    if (++spin_t >= SPIN_EVERY) { spin_t = 0; spin_frame = (uint8_t)((spin_frame + 1) & 15); spin_pos = 0; }
+    if (spin_pos != 255) spin_pos = saturn_spin(spin_frame, spin_pos, SPIN_CHUNK);
+    moons_step();
 
     if (pressed & J_UP)   sel = step(-1);
     if (pressed & J_DOWN) sel = step(1);

@@ -1,5 +1,6 @@
 #pragma bank 255
 #include <gb/gb.h>
+#include <gb/cgb.h>
 #include <string.h>
 #include "game.h"
 #include "gfx.h"
@@ -33,7 +34,35 @@ static uint8_t ix[2][8], iy[2][8], itile[2][8];
 static const uint8_t type_tile[3] = { ST_FIGHTER, ST_DESTROY, ST_CRUISER };
 static const char *const tname[3] = { "FIGHTR", "DESTRY", "CRUISR" };
 
-static uint8_t side_pal(uint8_t side) { return side ? 4 : 2; }
+/* Ships are drawn in their race's colour (OBJ palettes 5 and 6); palette 7 animates explosions. */
+#define PAL_EFFECT 7
+static uint8_t side_pal(uint8_t side) { return side ? 6 : 5; }
+
+static void side_pal_load(uint8_t side, uint8_t flash)
+{
+    uint16_t c[4], ink = race_color(side ? b->foe : g.player);
+    uint8_t r = (uint8_t)(ink & 31), gg = (uint8_t)((ink >> 5) & 31), bb = (uint8_t)((ink >> 10) & 31);
+    c[0] = 0;
+    if (flash) { c[1] = RGB(24, 24, 28); c[2] = RGB(30, 30, 31); c[3] = RGB(31, 31, 31); }
+    else {
+        c[1] = ink; c[2] = ink;
+        c[3] = RGB(r + (31 - r) * 2 / 3, gg + (31 - gg) * 2 / 3, bb + (31 - bb) * 2 / 3);
+    }
+    spr_pal_load(side_pal(side), c);
+}
+
+static const uint16_t expl_pal[4][3] = {          /* explosion palette over time: white-hot, yellow, red, ember */
+    { RGB(31, 18, 3), RGB(31, 27, 8),  RGB(31, 31, 24) },
+    { RGB(28, 10, 2), RGB(31, 19, 4),  RGB(31, 28, 10) },
+    { RGB(18,  4, 2), RGB(28, 10, 2),  RGB(31, 19, 4)  },
+    { RGB( 8,  2, 2), RGB(18,  4, 2),  RGB(26,  9, 3)  }
+};
+static void expl_pal_load(uint8_t f)
+{
+    uint16_t c[4];
+    c[0] = 0; c[1] = expl_pal[f][0]; c[2] = expl_pal[f][1]; c[3] = expl_pal[f][2];
+    spr_pal_load(PAL_EFFECT, c);
+}
 
 static char *put_u(char *d, uint16_t v) { return fmt_u(d, v); }
 
@@ -41,8 +70,7 @@ static char *put_u(char *d, uint16_t v) { return fmt_u(d, v); }
 static void layout(uint8_t side, const BSnap *s)
 {
     uint8_t c[4], total, i, k, n = 0, sum, big;
-    c[0] = s->n[SH_FIGHTER]; c[1] = s->n[SH_DESTROYER]; c[2] = s->n[SH_CRUISER];
-    c[3] = (uint8_t)(s->n[SH_SCOUT] + s->n[SH_COLONIZER] + s->n[SH_TRANSPORT]);
+    c[0] = s->n[0]; c[1] = s->n[1]; c[2] = s->n[2]; c[3] = s->n[3];
     total = (uint8_t)(c[0] + c[1] + c[2] + c[3]);
     sum = 0;
     for (i = 0; i < 4; i++) {
@@ -117,11 +145,9 @@ static void panel_side(uint8_t x, uint8_t side, const BSnap *s)
         text_rw((uint8_t)(x + 6), (uint8_t)(11 + i), t, 3, s->n[i] ? PAL_UI : PAL_DIM);
     }
     {
-        char *e = t;
-        *e++ = 'A'; *e++ = '+'; e = put_u(e, side ? b->hts : b->pts);
-        *e++ = ' '; *e++ = 'D'; *e++ = '+'; e = put_u(e, side ? b->htd : b->ptd);
-        *e = 0;
-        text_w(x, 14, t, 10, PAL_DIM);
+        strcpy(t, "SUPPORT ");
+        put_u(t + 8, s->n[3]);
+        text_w(x, 14, t, 10, s->n[3] ? PAL_UI : PAL_DIM);
     }
     if (owner_side) {
         strcpy(t, "BASES ");
@@ -183,6 +209,7 @@ void battle_enter(void) BANKED
     text_rw(15, 1, t, 4, PAL_DIM);
 
     art_planet(8, 3, p->type, PAL_BLUE);
+    planet_spin_reset();
     if (b->owner == NO_OWNER) text(5, 7, "OPEN SPACE", PAL_DIM);
     else {
         strcpy(t, race_info[b->owner].name);
@@ -191,6 +218,9 @@ void battle_enter(void) BANKED
     hline(0, 8, SCREEN_W);
     footer("A:SKIP  START:END");
 
+    side_pal_load(0, 0);
+    side_pal_load(1, 0);
+    expl_pal_load(0);
     phase = PH_INTRO; rnd = 0; fr = 0;
     status("FLEETS ENGAGE", PAL_GOLD);
     show_snap(0);
@@ -200,6 +230,8 @@ static uint8_t finish(void)
 {
     uint8_t n;
     hide_fx();
+    bg_flash_end();
+    spr_pal_reset();
     music_duck(0);
     n_battles = 0;
     n = turn_followup();
@@ -219,6 +251,14 @@ static void do_bolts(void)
             spr_put(slot, x, (uint8_t)(iy[side][from] + 1), ST_LASER,
                     (uint8_t)(side_pal(side) | S_BEHIND | (side ? S_FLIP : 0)));
         }
+        /* muzzle flashes at the front of the first two ships as each volley starts */
+        for (j = 0; j < 2; j++) {
+            uint8_t slot = (uint8_t)(S_BM + side * 2 + j);
+            if (j < nic[side] && ((fr < 4) || (fr >= 7 && fr < 11)) && (j == 0 || fr >= 2))
+                spr_put(slot, (uint8_t)(side ? ix[1][j] - 5 : ix[0][j] + 9), (uint8_t)(iy[side][j] + 1), ST_BOOM1,
+                        (uint8_t)(PAL_EFFECT | (side ? S_FLIP : 0)));
+            else spr_hide(slot);
+        }
     }
 }
 
@@ -226,22 +266,31 @@ static void do_booms(void)
 {
     uint8_t side, k, f = (uint8_t)(fr / 6);
     uint8_t tile = (f == 0) ? ST_BOOM1 : (f == 1) ? ST_BOOM2 : (f == 2 || f == 3) ? ST_BOOM3 : 0;
+    uint8_t flash_now = (uint8_t)((fr >= 2 && fr <= 3) || (fr >= 6 && fr <= 7));
+    uint8_t hurt_mask = 0;
+    expl_pal_load(f < 4 ? f : 3);
     for (side = 0; side < 2; side++) {
         const BSnap *a = side ? &b->h[rnd - 1] : &b->p[rnd - 1];
         const BSnap *c = side ? &b->h[rnd] : &b->p[rnd];
         uint8_t hurt = (uint8_t)(c->hp < a->hp);
+        if (hurt) hurt_mask |= (uint8_t)(1 << side);
+        side_pal_load(side, (uint8_t)(hurt && flash_now));         /* the damaged side's ships flash white */
         for (k = 0; k < 2; k++) {
             uint8_t slot = (uint8_t)(S_BM + side * 2 + k);
             if (hurt && tile && nic[side] > k)
-                spr_put(slot, (uint8_t)(ix[side][k] + 2), (uint8_t)(iy[side][k] - 1 + k), tile, 0);
+                spr_put(slot, (uint8_t)(ix[side][k] + 2), (uint8_t)(iy[side][k] - 1 + k), tile, PAL_EFFECT);
             else spr_hide(slot);
         }
     }
+    /* a brief tint over the whole screen when the hit lands: reddish if you were hit, amber otherwise */
+    if (fr == 2 && hurt_mask) bg_flash((hurt_mask & 1) ? RGB(9, 2, 2) : RGB(8, 6, 2));
+    if (fr == 5) bg_flash_end();
 }
 
 uint8_t battle_update(uint8_t keys, uint8_t pressed) BANKED
 {
     (void)keys;
+    planet_spin_tick(g.planets[b->sys].type);
     if (pressed & J_START) return finish();
     if (phase == PH_END) {
         fr++;

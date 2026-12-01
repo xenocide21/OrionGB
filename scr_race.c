@@ -27,6 +27,7 @@ static void draw_desc(void)
 {
     char b[16];
     char *e;
+    theme_use(sel);                    /* the screen takes on the highlighted race's colors */
     art_portrait(14, 3, sel, PAL_BLUE);
     music_play(TRK_RACE(sel));
     strcpy(b, "GROWTH ");

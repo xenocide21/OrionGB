@@ -210,3 +210,84 @@ All numbers are placeholders (see constants at the top of game.c and the tables 
 
 ## v1.12.2
 Diplomacy screen: rows 10-12 are now cleared before the stats are drawn, so leftover characters from the "NO CONTACT YET" text or a previously selected race no longer show through (ATTITUDEC, SYSTEMSE2, SHIPSS. 4).
+
+## v1.2 dev 1 - ending films, 256 KB ROM
+- ROM is now 256 KB (16 banks, `-Wm-yo16`); autobank fills the new banks.
+- New screen SCR_ENDING (scr_ending.c, data from tools/gen_ending.py): a ~17 s victory film (fleet arrives, sweeps past the planet, fireworks, title card) or defeat film (scattered fleet, last world dims, flash, title card), played before the end screen. Four caption sets: conquest, council win, lost, council loss. Any key skips. `main.c` routes every SCR_END through SCR_ENDING once (`ending_seen`).
+- `make FLAGS="... -DENDTEST"` builds a standalone ROM that loops the four endings (A skips to the next).
+- tools/render_ending.py renders each film's score to WAV; mp4 previews are DMG-frame captures tinted per film, muxed with that audio.
+- SDCC gotcha: `if (want != shot) f(want)` can pass the compare's difference instead of `want`; copy to a static first (`next_shot`).
+
+## v1.2 dev2 - ship designs
+- Ships are DESIGNS: a hull (fighter 3 slots, destroyer 5, cruiser 8, scout 2, colonizer 3, transport 4) plus modules. Ten player slots (0-5 start as the old fighter/destroyer/cruiser/scout/colonizer/transport; 6-9 free). Fleet.n[] counts ships per design slot. Code: ships.c (tables, dstat, AI designer), scr_design.c (screen, menu > DESIGN).
+- Modules: ballistic (mass driver, missile, antimatter) use 1 ammo/shot, ammo bays add storage, restock only at an own shipyard. Energy (pulse, phasor, plasma) draw capacitor charge; reactors set recharge per round; capacitors add storage. Armor resists ballistic fully and energy by half; shields the reverse. Engines add speed; controls: targeting/neural (+damage), ECM (evade), repair bots.
+- Module size scales with hull (Z=1..3): damage, HP, storage and price. Higher tier = higher PP cost and upkeep (upkeep = cost/600 per turn).
+- Race proficiency (ships.c prof[]): Cogwright energy+shields, Sskar ballistic, Ursari armor, Panthari both weapons, Corvari evasion.
+- A design with ships in a fleet cannot be edited. The AI rebuilds its six designs from its tech (ai_designs_refresh).
+- Bot check vs 1.12.2: conquest bot wins 12/24 normal, 11/24 hard (baseline 13/24, 18/48).
+
+## v1.2 dev3 - typed slots and balance pass
+- Hull slot layouts (one letter per slot): W weapon, E engine, P power source, D defense (armor/shield), A accessory (ammo bay, capacitor, control). Fighter WEPDA, destroyer WWEPDA, cruiser WWWEPDDA, scout/colonizer/transport EPDA. A module only fits its slot type (smod_fits). The design screen labels rows WPN/ENG/PWR/DEF/ACC; SELECT = AUTO (best modules for the hull from your tech, design_auto).
+- Balance pass from the duel harness (sim/duel.c, equal-PP fleets): armor now resists less (steel 7%... neutronium 32%), shields resist more (22/34/45%) and add HP; energy charge cost halved; magazines (4 + 4 per bay) x hull size; build price = 60% of the design cost (upkeep still uses full cost, divisor 900); higher-tier modules priced so newer tech wins at equal PP by roughly 25-60%.
+- AI designer fills slots by type: weapon the race favours, engine, reactor for energy, armor with a shield in the last defense slot, ammo bay or capacitor.
+- Bot check: conquest wins about 6/24 normal, 4/24 hard (1.12.2: 12/24, 18/48). Noise is about +-4. Defaults are not the best designs; a player who designs does better.
+
+## v1.2 dev4 - support ships
+- Hulls without weapons (scout, colonizer, transport) lend their accessory and power modules to the whole fleet in battle (DStat.aura_*, applied in load_side): AMMO BAY tops up the fleet's magazines at the start of a battle and, between battles, restocks the fleet by its capacity each turn when it is away from a shipyard; CAPACITOR adds charge and a reactor in the Power slot adds recharge, shared among the energy weapons; TARGETING/NEURAL add a fleet-wide damage bonus, ECM a fleet-wide evasion bonus (best one counts, they do not stack), REPAIR BOTS mend every group. One support ship with a control module covers about five warships; more support ships widen the cover. AI designs keep bare utility hulls, so the AI does not use this.
+- The Design screen shows FLEET AMMO / CHG / DMG / EVADE for support hulls.
+
+## v1.2 dev5
+- End-turn progress: the galaxy footer shows "PROCESSING >>>>...." while a turn runs (a `>` per stage: fleets, battles, bombardment, each AI, planets). `turn_tick()` in econ.c, drawn through `progress_hook` (set in main.c, bank 0) so the host sims link without gfx.
+
+## v1.2 dev6
+- Attract mode: 30 s idle on the title screen loads a saved turn-16 position (demo.c, demo_data.h) and plays a recorded key script through the real game: ship orders, menus, a first-contact tribute demand (refused: war), a defensive battle at home, an attack on the Sskar home, and a council vote at turn 20. Any button ends it; save_game() is skipped while demo_on.
+- Rebuild the data: `tools/demo_gen` (host, compile packed: -fpack-struct=1) writes demo_game.bin; edit tools/demo_script.txt (KEYS HOLD WAIT lines); `python3 tools/mkdemo.py tools/demo_game.bin tools/demo_script.txt > demo_data.h`.
+- Fixed: default hull names TRANSPORT/COLONIZER overflowed Design.name[9] into the next design slot (now name[10]; callers' buffers widened). Fleet screen no longer overflows a 24-byte line buffer.
+
+## v1.2 GBC (dev7)
+- GBC-only header and double-speed CPU (see docs/GBC_PLAN.md). Double speed is untested in an emulator; the DMG-path regression is unchanged.
+
+## v1.2 GBC (dev8)
+- Race themes (gfx.c `themes[]`): per-race interface colors; green/blue/red keep their meaning. Race select previews, encounter/trade use the other race's theme. Untested in a real CGB emulator (only simulated previews).
+- Two builds from one source: `make` = Game Boy Color edition (`-Wm-yC -DGBC_BUILD`, double speed), `make CGB=0` = original-Game-Boy-compatible edition (no color-only features; new features that fit the original go in both).
+- Title/intro version text fixed (was V1.12): V1.2 / V1.2C.
+
+## dev9
+- STAR MAP screen (scr_starmap.c, SCR_STARMAP): whole galaxy on one screen, reached from the galaxy menu (STAR MAP) or SELECT. Known stars use the owner's race colour (GBC: BG palettes 2..5 loaded per galaxy by pal_load; GB build: race letter T/C/S/U/P/V). Unexplored stars stay '?'. Cursor jumps star to star; A opens an info popup (name, owner, type, POP, BASES, SHIPS).
+- Selected-row text in the highlight palette is now the darkest theme colour.
+- GBC ROM ships with the .gbc extension.
+
+## dev10
+- Star map popup gains DIST (travel distance in tiles to the nearest planet you own; "-" for your own).
+- Star map fleet markers: fleets in flight drawn as sprites in their owner's race colour (OBJ palettes 4..7 loaded per visit, restored on exit by spr_pal_reset). Same visibility rule as the galaxy screen.
+- Rich/ultra-rich unowned stars show as a bigger star, gold on GBC (BG palette 6, unused on this screen).
+- pal_ink(slot, ink): a palette that keeps the current theme's background and lines; the map uses it so race colours sit on every theme.
+
+## dev11
+- Title screen: Saturn rotates (16 pre-rendered frames of the body, only the 18 changing tiles are stored: saturn_spin_data.h, generated by tools/gen_art.py) and four moons orbit in the ring plane (Titan, Rhea, Dione, Tethys; sprites 30..33, in front on the near half, S_BEHIND on the far half). Both builds.
+- Attract demo visits the STAR MAP (SELECT shortcut, popups); the blinking DEMO tag moves to x=9 on that screen.
+- ROM bank 0 was full (GSINIT overflowed into bank 1 and the title went blank): logo_build moved to logo.c (banked). NOTE: a BANKED function must not take string literals from another bank, so logo_draw stays in gfx.c. Bank 0 headroom is now ~300 bytes; check _GSINIT end < 0x4000 in the map after every build.
+
+## dev12
+- Free cursor on the galaxy screen (world tiles, scrolls at the edges) and the star map (whole screen). dpad.c: dpad_step() holds a fresh press 3 frames so both buttons of a diagonal land together, fires quick taps on release, repeats when held. A needs a star under the cursor ("NO STAR HERE"); the panel shows EMPTY / DEEP SPACE over open space. g.sel still tracks the last star the cursor touched. The attract demo keeps the old snapping (demo_on) because its script was recorded for it.
+
+## dev13 (graphics overhaul, slice 1)
+- Planets rotate on the planet and battle screens: 10 pre-rendered frames per type (planet_spin_data.h, tools/gen_art.py; lighting stays fixed, the surface texture turns), 4 tiles copied per frame (planet_spin.c). One data file must stay under 16 KB: raise PLANET_FRAMES only after splitting it. Both builds get it.
+
+## dev14 (graphics overhaul, slice 2: battles)
+- Battle ships and bolts use each side's race colour (OBJ palettes 5/6, loaded per battle; gfx.c race_color()). Palette 7 animates explosions (white-hot -> yellow -> red -> ember) and muzzle flashes. The damaged side's ships flash white for two short pulses, and the whole screen takes a 3-frame tint (reddish if you were hit, amber if they were) via bg_flash()/bg_flash_end(). All CGB-only; the GB build is unchanged.
+- Bank 0 headroom is ~175 bytes now (_GSINIT end 0x3F4F). Move code out before adding more to gfx.c/main.c/data.c.
+
+## dev15
+- Design screen (graphics slice 3): slot-type icons (weapon, engine, power, defence, accessory) coloured by type, and stat lines in per-stat colours (HP green, SPD blue, PP/UPK gold, ATK red, RES blue). Icons also show on the plain GB build.
+- Play time on the end screen ("PLAY TIME 2H 14M", checked up to 100H 05M). The MBC5 cartridge has no real-time clock, so playtime.c counts display frames while a game is being played (not title, setup, options, demo) and keeps minutes + seconds in its own SRAM block "PTM1" at 0xBE00, written with every save and read on CONTINUE; the Game struct and save magic are unchanged. 32-bit maths is avoided on purpose: it pulls library routines into bank 0 (bank 0 headroom ~140 bytes).
+
+## dev16
+- Portrait moods: tools/gen_portraits.py now builds each race in 3 moods (hostile <30, neutral, friendly >=65 attitude); mood_data.h holds the hostile/friendly tiles, neutral stays in portrait_data.h. `art_mood(race, attitude)` (art.c, banked) swaps the 16 portrait tiles; called from `draw_mood()` in scr_encounter.c and scr_trade.c, so the face updates when the outcome changes attitude.
+- End screen label is "PLAY TIME" with an 8-wide right-aligned value (fits 100+ hours).
+
+## dev17
+- Planet screen: production split is colour coded (SHIP red, DEF blue, IND gold, ECO green, TECH white) as numbers on row 9 plus a stacked 18-tile bar on row 14.
+
+## dev18
+- Consistent palettes: `sl_pal[]` (gfx.c) shared by planet and colonies screens (focus text coloured by slider); tech fields coloured (CN gold, PL green, SH blue, CP red); fleet screen (destination blue, ship count gold, composition green); orders (colonize green, load/unload blue, invade red, counts gold).

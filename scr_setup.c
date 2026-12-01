@@ -95,9 +95,9 @@ uint8_t setup_update(uint8_t keys, uint8_t pressed) BANKED
     if (pressed & J_LEFT)  change(-1);
     if (pressed & J_RIGHT) change(1);
     if (pressed & J_B) return SCR_MAP;
-    if (pressed & J_START) { game_new(ng.race); return SCR_INTRO; }
+    if (pressed & J_START) { game_new(ng.race); play_reset(); return SCR_INTRO; }
     if (pressed & J_A) {
-        if (sel == R_GO) { game_new(ng.race); return SCR_INTRO; }
+        if (sel == R_GO) { game_new(ng.race); play_reset(); return SCR_INTRO; }
         change(1);
     }
     return SCR_STAY;

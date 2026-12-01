@@ -46,7 +46,7 @@ static void draw_row(uint8_t pos)
         strcpy(b, sl_name[best]);
         e = b + strlen(b);
         e = fmt_u(e, eff[best]);
-        text(15, y, b, pal);
+        text(15, y, b, pos == cur ? PAL_HILITE : sl_pal[best]);
     }
 }
 
@@ -65,7 +65,7 @@ static void draw_money(void)
     e = fmt_u(b + 5, tax);
     strcpy(e, "  TRADE +");
     fmt_u(e + 9, trade);
-    text_w(1, 12, b, 19, PAL_UI);
+    text_w(1, 12, b, 19, PAL_GOLD);
 
     strcpy(b, "UPKEEP -");
     e = fmt_u(b + 8, upk);
@@ -87,7 +87,7 @@ static void draw_money(void)
     strcpy(b, "RESEARCH ");
     e = fmt_tenths(b + 9, rp_income(g.player));
     strcpy(e, "/TURN");
-    text_w(1, 16, b, 19, PAL_UI);
+    text_w(1, 16, b, 19, PAL_BLUE);
 }
 
 void colonies_enter(void) BANKED

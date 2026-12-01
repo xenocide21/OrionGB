@@ -109,8 +109,6 @@ static uint16_t pct_off(uint16_t v, uint8_t off)
     return (uint16_t)udiv((uint32_t)v * (100 - off), 100);
 }
 
-uint16_t ship_cost(uint8_t race, uint8_t type) BANKED { return pct_off(ship_info[type].cost, tfx(race, FX_SHIP_COST)); }
-
 uint16_t fact_cost(uint8_t race) BANKED
 {
     uint16_t c = pct_off(FACT_COST, tfx(race, FX_FACT_COST));
@@ -121,16 +119,6 @@ uint16_t base_cost(uint8_t race) BANKED
 {
     uint16_t c = pct_off(BASE_COST, tfx(race, FX_BASE_COST));
     return (race == RACE_URSARI) ? (uint16_t)(c * 7 / 10) : c;     /* cheap defense */
-}
-
-uint8_t ship_unlocked(uint8_t race, uint8_t type) BANKED
-{
-    return (uint8_t)(g.races[race].tier[CAT_SHIPS] >= ship_info[type].req_tech);
-}
-
-uint8_t ship_speed(uint8_t race, uint8_t type) BANKED
-{
-    return (uint8_t)(ship_info[type].speed + tfx(race, FX_SPEED) + (race == RACE_CORVARI));   /* Corvari: excellent propulsion */
 }
 
 uint16_t waste_gen(uint8_t sys) BANKED
@@ -338,13 +326,15 @@ static uint16_t fleet_upkeep(uint8_t race)
     for (i = 0; i < MAX_FLEETS; i++) {
         Fleet *f = &g.fleets[i];
         if (f->owner != race) continue;
-        for (t = 0; t < NUM_SHIPS; t++) total += (uint32_t)f->n[t] * ship_info[t].cost;
+        for (t = 0; t < NUM_SHIPS; t++) {
+            if (f->n[t]) { DStat ds; dstat(race, t, &ds); total += (uint32_t)f->n[t] * ds.cost; }
+        }
     }
     /* Each planet supports a fleet for free up to a point; beyond that the upkeep triples. A big fleet on a
      * shrinking empire soon cannot be paid for (see desertion in game_end_turn). */
     cap = (uint32_t)systems_owned(race) * SUPPLY_PER_PLANET;
     if (total > cap) total = cap + (total - cap) * 3;
-    total /= 600;
+    total /= 900;
     return (total > 9999) ? 9999 : (uint16_t)total;
 }
 
@@ -401,11 +391,21 @@ uint16_t rp_income(uint8_t race) BANKED
 
 /* ---- Turn processing ------------------------------------------------------------------------------- */
 
+/* A transport leaving for a relocation target takes a load of colonists with it: 1.0 pop per ship while the
+ * planet can spare it (a colony keeps at least 1.0). */
+static void load_transport(Planet *p, Fleet *f)
+{
+    uint16_t avail = (p->pop > 10) ? (uint16_t)(p->pop - 10) : 0, take = (avail < 10) ? avail : 10;
+    if (!take || (uint16_t)(f->cargo + take) > 250) return;
+    p->pop = (uint16_t)(p->pop - take);
+    f->cargo = (uint8_t)(f->cargo + take);
+}
+
 /* A new ship appears in orbit, or sets off for the planet's relocation target. */
 static void spawn_ship(uint8_t sys, uint8_t type)
 {
     Planet *p = &g.planets[sys];
-    uint8_t o = p->owner, i, slot = 0xFF, d, spd, eta;
+    uint8_t o = p->owner, i, slot = 0xFF, d, spd, eta, tr = (uint8_t)(design_hull(o, type) == HULL_TRANSPORT);
 
     if (p->reloc != NO_DEST && (p->reloc == sys || g.planets[p->reloc].owner != o)) p->reloc = NO_DEST;
     if (p->reloc == NO_DEST) { add_ship(o, sys, type); return; }
@@ -417,7 +417,7 @@ static void spawn_ship(uint8_t sys, uint8_t type)
         Fleet *f = &g.fleets[i];
         if (f->owner == NO_OWNER) { if (slot == 0xFF) slot = i; continue; }
         if (f->owner == o && f->loc == sys && f->dest == p->reloc && f->eta == eta) {
-            if (f->n[type] < 99) f->n[type]++;
+            if (f->n[type] < 99) { f->n[type]++; if (tr) load_transport(p, f); }
             return;
         }
     }
@@ -429,7 +429,9 @@ static void spawn_ship(uint8_t sys, uint8_t type)
         f->loc = sys;
         f->dest = p->reloc;
         f->eta = eta;
+        f->ammo = 100;
         f->n[type] = 1;
+        if (tr) load_transport(p, f);
     }
 }
 
@@ -582,6 +584,12 @@ static void tick_planet(uint8_t i)
 
 static void desert(uint8_t r);
 
+void turn_tick(void) BANKED
+{
+    prog_n++;
+    if (progress_hook) progress_hook();
+}
+
 void game_end_turn(void) BANKED
 {
     uint8_t i, r, idx, diplo_center = 0;
@@ -589,11 +597,17 @@ void game_end_turn(void) BANKED
     char nm[20];
 
     g.turn++;
+    prog_n = 0; prog_total = 8;
+    for (r = 0; r < NUM_RACES; r++) if (r != g.player && systems_owned(r)) prog_total++;
+    turn_tick();
     fx_refresh();
     repair_fleets();
     move_fleets();
+    turn_tick();
     resolve_battles();
+    turn_tick();
     bombard_planets();
+    turn_tick();
     ai_turn();
 
     /* food: surplus from self-sufficient colonies (and last turn's eco-bar crops) feeds hungry ones */
@@ -606,7 +620,7 @@ void game_end_turn(void) BANKED
         if (nat > p->pop) food_pool[p->owner] = (uint16_t)(food_pool[p->owner] + nat - p->pop);
         if (p->owner == g.player && mod_on(i, MOD_DIPLO)) diplo_center = 1;
     }
-    for (i = 0; i < NUM_SYSTEMS; i++) tick_planet(i);
+    for (i = 0; i < NUM_SYSTEMS; i++) { tick_planet(i); if ((i & 15) == 15) turn_tick(); }
 
     for (r = 0; r < NUM_RACES; r++) {
         RaceState *rs = &g.races[r];
@@ -650,8 +664,10 @@ static void desert(uint8_t r)
     for (i = 0; i < MAX_FLEETS; i++) {
         Fleet *f = &g.fleets[i];
         if (f->owner != r) continue;
-        for (t = 0; t < 3; t++) {
-            uint8_t d = (uint8_t)((f->n[t] + 9) / 10);
+        for (t = 0; t < NUM_SHIPS; t++) {
+            uint8_t d;
+            if (design_hull(r, t) > HULL_CRUISER) continue;      /* only warships desert */
+            d = (uint8_t)((f->n[t] + 9) / 10);
             f->n[t] = (uint8_t)(f->n[t] - d);
             lost = (uint8_t)(lost + d);
         }
@@ -684,6 +700,8 @@ void game_new(uint8_t player_race) BANKED
     uint8_t i, r, k = 1;
 
     memset(&g, 0, sizeof g);
+    g.player = player_race;
+    design_set_defaults();
     memset(&ord, 0, sizeof ord);
     memset(food_pool, 0, sizeof food_pool);
     memset(food_carry, 0, sizeof food_carry);

@@ -47,6 +47,18 @@ void end_enter(void) BANKED
     }
     stat_row(7, "TURNS PLAYED", g.turn);
     stat_row(8, "SYSTEMS HELD", systems_owned(g.player));
+    {
+        uint16_t h; uint8_t m;
+        char *e;
+        play_get(&h, &m);
+        e = fmt_u(b, h);
+        *e++ = 'H'; *e++ = ' ';
+        if (m < 10) *e++ = '0';
+        e = fmt_u(e, m);
+        *e++ = 'M'; *e = 0;
+        text(1, 9, "PLAY TIME", PAL_UI);
+        text_rw(11, 9, b, 8, PAL_GOLD);
+    }
     stat_row(10, "SHIPS KILLED", g.stats.ships_killed);
     stat_row(11, "SHIPS LOST", g.stats.ships_lost);
     stat_row(12, "TROOPS KILLED", g.stats.troops_killed);

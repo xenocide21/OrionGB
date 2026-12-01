@@ -18,6 +18,7 @@
 #define OPT_Y  12
 
 static const char *const catab[NUM_CATS] = { "CN", "PL", "SH", "CP" };
+static const uint8_t cat_pal[NUM_CATS] = { PAL_GOLD, PAL_GREEN, PAL_BLUE, PAL_RED };   /* one colour per field */
 static uint8_t row, opt_sel, view;          /* view 0 = categories, 1 = known list */
 static uint8_t owned[NUM_TECH];
 static uint8_t n_owned, ltop, lcur;
@@ -45,11 +46,11 @@ static void draw_cat(uint8_t c)
 
     fill(0, y, SCREEN_W, 2, T_BLANK, pal);
     if (hi) put_tile(0, y, '>' - 32, pal);
-    text(2, y, cat_name[c], pal);
+    text(2, y, cat_name[c], hi ? pal : cat_pal[c]);
     strcpy(b, "T");
     e = fmt_u(b + 1, r->tier[c]);
     strcpy(e, "/8");
-    text_rw(15, y, b, 5, pal);
+    text_rw(15, y, b, 5, hi ? pal : cat_pal[c]);
 
     if (r->tier[c] >= TIERS) {
         text(2, (uint8_t)(y + 1), "ALL RESEARCHED", hi ? PAL_HILITE : PAL_GREEN);
@@ -83,7 +84,7 @@ static void draw_opts(void)
         tech_name(idx, nm);
         tech_fx_text(idx, fx);
         fill(0, y, SCREEN_W, 2, T_BLANK, pal);
-        text(1, y, o ? "B" : "A", pal);
+        text(1, y, o ? "B" : "A", hi ? pal : cat_pal[c]);
         text_w(3, y, nm, 17, pal);
         if (tech_has(g.player, idx)) text_rw(15, y, "OWNED", 5, hi ? PAL_HILITE : PAL_GREEN);
         else if (r->rcat == c && r->ropt == o) text_rw(15, y, "NOW", 5, hi ? PAL_HILITE : PAL_GOLD);
@@ -126,7 +127,7 @@ static void list_row(uint8_t pos)
     if (hi) put_tile(0, y, '>' - 32, pal);
     tech_name(owned[pos], nm);
     text(2, y, nm, pal);
-    text(18, y, catab[owned[pos] >> 4], hi ? PAL_HILITE : PAL_DIM);
+    text(18, y, catab[owned[pos] >> 4], hi ? PAL_HILITE : cat_pal[owned[pos] >> 4]);
 }
 
 static void list_draw(void)

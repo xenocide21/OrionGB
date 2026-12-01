@@ -49,7 +49,7 @@ class Canvas:
             x, y = r.randrange(N), r.randrange(N)
             if s.p[y][x] == 0: s.p[y][x] = 1
 
-def terran():
+def terran(m=1):
     c = Canvas(); c.stars(1)
     c.ellipse(16, 40, 14, 12, 2)                       # shoulders
     c.rect(4, 30, 27, 31, 1)                           # uniform
@@ -68,12 +68,16 @@ def terran():
     for x in (11, 12, 19, 20):                         # eyes
         c.set(x, 16, 1)
     c.set(11, 15, 3); c.set(19, 15, 3)
-    c.line(10, 14, 13, 14, 1); c.line(19, 14, 22, 14, 1)   # brows
+    if m == 0: c.line(10, 13, 13, 15, 1); c.line(22, 13, 19, 15, 1)   # angry brows
+    elif m == 2: c.line(10, 13, 13, 13, 1); c.line(19, 13, 22, 13, 1)  # raised brows
+    else: c.line(10, 14, 13, 14, 1); c.line(19, 14, 22, 14, 1)   # brows
     c.set(16, 19, 1); c.set(16, 20, 1); c.set(15, 21, 1)  # nose
-    c.line(13, 24, 19, 24, 1); c.set(12, 23, 1); c.set(20, 23, 1)  # smile
+    if m == 0: c.line(13, 24, 19, 24, 1); c.set(12, 25, 1); c.set(20, 25, 1)   # frown
+    elif m == 2: c.line(12, 24, 20, 24, 1); c.set(11, 23, 1); c.set(21, 23, 1); c.line(13, 25, 19, 25, 3)   # grin
+    else: c.line(13, 24, 19, 24, 1); c.set(12, 23, 1); c.set(20, 23, 1)  # smile
     return c
 
-def cogwright():
+def cogwright(m=1):
     c = Canvas(); c.stars(2)
     c.rect(2, 29, 29, 31, 2); c.rect(2, 31, 29, 31, 1)  # shoulders
     c.rect(12, 24, 19, 29, 1); c.rect(12, 25, 19, 25, 2); c.rect(12, 27, 19, 27, 2)  # neck rings
@@ -84,13 +88,21 @@ def cogwright():
     c.rect(9, 12, 22, 18, 1)                           # visor
     c.rect(11, 14, 13, 16, 3); c.rect(18, 14, 20, 16, 3)   # eyes
     c.set(12, 15, 1); c.set(19, 15, 1)
+    if m == 0:                                         # angry: slanted dark lids, red-hot look
+        c.line(11, 14, 13, 16, 1); c.line(20, 14, 18, 16, 1); c.set(11, 14, 1); c.set(20, 14, 1)
+        c.rect(9, 12, 22, 12, 3)
+    elif m == 2:                                       # happy: arched eyes
+        c.rect(11, 14, 13, 16, 1); c.rect(18, 14, 20, 16, 1)
+        c.line(11, 16, 12, 14, 3); c.line(12, 14, 13, 16, 3); c.line(18, 16, 19, 14, 3); c.line(19, 14, 20, 16, 3)
     for x in range(10, 22, 2): c.rect(x, 21, x, 23, 1)     # grille
+    if m == 2: c.rect(10, 21, 21, 21, 3); c.rect(10, 23, 21, 23, 3)   # lit grille
+    if m == 0: c.rect(10, 22, 21, 22, 3)
     c.rect(15, 3, 16, 6, 1); c.rect(14, 1, 17, 3, 3)       # antenna
     c.rect(5, 12, 6, 19, 1); c.rect(25, 12, 26, 19, 1)     # ear bolts
     c.set(8, 9, 1); c.set(23, 9, 1); c.set(8, 23, 3); c.set(23, 23, 3)   # rivets
     return c
 
-def sskar():
+def sskar(m=1):
     c = Canvas(); c.stars(3)
     c.ellipse(16, 42, 13, 13, 2)                       # shoulders
     for x in range(5, 28, 3): c.set(x, 31, 1); c.set(x + 1, 30, 3)   # scale collar
@@ -103,13 +115,21 @@ def sskar():
         c.ellipse(ex, 13, 2.6, 2.6, 3, shade=False); c.rect(ex - 1, 11, ex - 1, 15, 1) if False else None
         c.rect(ex, 11, ex, 15, 1)                      # slit pupil
     c.set(14, 20, 1); c.set(18, 20, 1)                 # nostrils
-    c.line(11, 25, 21, 25, 1)                          # mouth
-    for x in range(12, 21, 2): c.set(x, 26, 3)         # teeth
+    if m == 0:                                         # snarl: open jaw, bared teeth
+        c.line(11, 24, 21, 24, 1); c.rect(12, 25, 20, 27, 1)
+        for x in range(12, 21, 2): c.set(x, 25, 3); c.set(x, 27, 3)
+        c.line(7, 9, 11, 12, 1); c.line(24, 9, 20, 12, 1)
+    elif m == 2:                                       # content: upturned mouth, soft eyes
+        c.line(11, 25, 21, 25, 1); c.set(10, 24, 1); c.set(22, 24, 1)
+        for x in range(12, 21, 2): c.set(x, 26, 3)
+    else:
+        c.line(11, 25, 21, 25, 1)                      # mouth
+        for x in range(12, 21, 2): c.set(x, 26, 3)     # teeth
     for (x, y) in [(13, 9), (19, 9), (11, 17), (21, 17), (16, 12), (14, 15), (18, 15)]:
         c.set(x, y, 1)                                 # scale spots
     return c
 
-def ursari():
+def ursari(m=1):
     c = Canvas(); c.stars(4)
     c.ellipse(16, 42, 15, 13, 2)                       # big shoulders
     c.ellipse(7, 9, 4.5, 4.5, 2); c.ellipse(25, 9, 4.5, 4.5, 2)    # ears
@@ -120,11 +140,19 @@ def ursari():
     c.set(15, 19, 3)
     c.rect(11, 14, 12, 15, 1); c.rect(20, 14, 21, 15, 1)   # eyes
     c.set(11, 14, 3); c.set(20, 14, 3)
-    c.line(16, 21, 16, 23, 1); c.line(13, 25, 16, 23, 1); c.line(19, 25, 16, 23, 1)   # mouth
-    c.line(9, 12, 12, 13, 1); c.line(23, 12, 20, 13, 1)    # heavy brows
+    if m == 2:
+        c.line(16, 21, 16, 23, 1); c.line(12, 23, 16, 25, 1); c.line(20, 23, 16, 25, 1)   # smile
+        c.line(9, 12, 12, 12, 1); c.line(23, 12, 20, 12, 1)
+    elif m == 0:
+        c.line(16, 21, 16, 23, 1); c.line(12, 26, 16, 23, 1); c.line(20, 26, 16, 23, 1)   # growl
+        c.set(13, 25, 3); c.set(19, 25, 3)
+        c.line(9, 11, 12, 14, 1); c.line(23, 11, 20, 14, 1)
+    else:
+        c.line(16, 21, 16, 23, 1); c.line(13, 25, 16, 23, 1); c.line(19, 25, 16, 23, 1)   # mouth
+        c.line(9, 12, 12, 13, 1); c.line(23, 12, 20, 13, 1)    # heavy brows
     return c
 
-def panthari():
+def panthari(m=1):
     c = Canvas(); c.stars(5)
     c.ellipse(16, 42, 14, 13, 2)                       # shoulders
     for x in range(6, 27, 4): c.set(x, 31, 1); c.set(x + 1, 30, 1)   # fur collar
@@ -146,11 +174,18 @@ def panthari():
         c.rect(ex, 14, ex, 16, 1)
         c.set(ex - 2, 14, 1); c.set(ex + 2, 14, 1)
     c.rect(15, 19, 17, 20, 1); c.set(16, 21, 1)        # nose
-    c.line(16, 21, 16, 22, 1); c.line(12, 25, 16, 22, 1); c.line(20, 25, 16, 22, 1)   # mouth
-    c.set(13, 24, 3); c.set(19, 24, 3)                 # fangs
+    if m == 2:
+        c.line(16, 21, 16, 22, 1); c.line(12, 22, 16, 24, 1); c.line(20, 22, 16, 24, 1)   # smile
+    elif m == 0:
+        c.line(16, 21, 16, 22, 1); c.line(12, 26, 16, 22, 1); c.line(20, 26, 16, 22, 1)   # snarl
+        c.rect(13, 24, 13, 26, 3); c.rect(19, 24, 19, 26, 3); c.rect(15, 24, 17, 24, 3)   # big fangs
+        c.line(9, 12, 13, 14, 1); c.line(23, 12, 19, 14, 1)
+    else:
+        c.line(16, 21, 16, 22, 1); c.line(12, 25, 16, 22, 1); c.line(20, 25, 16, 22, 1)   # mouth
+        c.set(13, 24, 3); c.set(19, 24, 3)             # fangs
     return c
 
-def corvari():
+def corvari(m=1):
     c = Canvas(); c.stars(6)
     c.ellipse(16, 42, 14, 13, 2)                       # shoulders
     for x in range(5, 28, 3): c.set(x, 31, 1); c.set(x + 1, 30, 3)   # feather collar
@@ -161,7 +196,13 @@ def corvari():
     for ex in (10, 22):                                # round eyes
         c.ellipse(ex, 14, 3, 3, 3, shade=False)
         c.rect(ex - 1, 13, ex, 15, 1)
-    c.line(6, 11, 11, 12, 1); c.line(26, 11, 21, 12, 1)    # brow feathers
+    if m == 0:
+        c.line(6, 9, 12, 13, 1); c.line(26, 9, 20, 13, 1); c.rect(8, 13, 11, 13, 1); c.rect(21, 13, 24, 13, 1)
+    elif m == 2:
+        c.line(6, 10, 11, 9, 1); c.line(26, 10, 21, 9, 1)
+        c.set(10, 14, 3); c.set(22, 14, 3)
+    else:
+        c.line(6, 11, 11, 12, 1); c.line(26, 11, 21, 12, 1)    # brow feathers
     for y in range(17, 28):                            # beak
         w = max(0, (27 - y) // 2 + (1 if y < 22 else 0))
         w = 4 - (y - 17) * 4 // 11
@@ -194,25 +235,34 @@ def write_png(path, w, h, rows):
 
 def main():
     makers = {"TERRAN": terran, "COGWRIGHT": cogwright, "SSKAR": sskar, "URSARI": ursari, "PANTHARI": panthari, "CORVARI": corvari}
-    data = []; cvs = []
+    data = []; cvs = []; mood = []
     for name in ORDER:
         cv = makers[name](); cvs.append(cv); data += tiles(cv)
+        mood += tiles(makers[name](0)) + tiles(makers[name](2))
+    ml = ["/* GENERATED by tools/gen_portraits.py: per race hostile then friendly variants */", "#ifndef MOOD_DATA_H", "#define MOOD_DATA_H", "#include <stdint.h>",
+          "static const uint8_t mood_tiles[%d] = {" % len(mood)]
+    for i in range(0, len(mood), 16):
+        ml.append("    " + ", ".join("0x%02X" % b for b in mood[i:i + 16]) + ",")
+    ml += ["};", "#endif", ""]
+    open(os.path.join(HERE, "..", "mood_data.h"), "w").write("\n".join(ml))
+    allcv = [makers[n](k) for n in ORDER for k in (0, 1, 2)]
     lines = ["/* GENERATED by tools/gen_portraits.py */", "#ifndef PORTRAIT_DATA_H", "#define PORTRAIT_DATA_H", "#include <stdint.h>",
              "static const uint8_t portrait_tiles[%d] = {" % len(data)]
     for i in range(0, len(data), 16):
         lines.append("    " + ", ".join("0x%02X" % b for b in data[i:i + 16]) + ",")
     lines += ["};", "#endif", ""]
     open(os.path.join(HERE, "..", "portrait_data.h"), "w").write("\n".join(lines))
-    S = 6; W = 6 * 32 * S + 5 * 8
+    S = 5; W = 18 * 32 * S + 17 * 6
     img = [bytearray(bytes((12, 12, 14)) * W) for _ in range(32 * S)]
-    for k, name in enumerate(ORDER):
+    for k in range(18):
+        name = ORDER[k // 3]
         pal = [tuple(min(255, v * 255 // 31) for v in c) for c in PAL[name]]
         for y in range(32):
             for x in range(32):
-                col = bytes(pal[cvs[k].p[y][x]])
+                col = bytes(pal[allcv[k].p[y][x]])
                 for dy in range(S):
                     for dx in range(S):
-                        o = (k * (32 * S + 8) + x * S + dx) * 3
+                        o = (k * (32 * S + 6) + x * S + dx) * 3
                         img[y * S + dy][o:o + 3] = col
     write_png(os.path.join(HERE, "portrait_preview.png"), W, 32 * S, img)
     print("ok")

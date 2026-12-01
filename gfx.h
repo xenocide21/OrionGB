@@ -51,10 +51,19 @@ void text_w(uint8_t x, uint8_t y, const char *s, uint8_t w, uint8_t pal);    /* 
 void text_rw(uint8_t x, uint8_t y, const char *s, uint8_t w, uint8_t pal);   /* right-aligned in w */
 void fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t tile, uint8_t pal);
 void set_pal(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t pal);
+void theme_base(uint8_t race);                          /* race theme that screen_reset starts every screen with */
+void theme_use(uint8_t race);                           /* switch the whole BG palette set to a race's theme now (CGB) */
 void pal_load(uint8_t slot, const uint16_t *colors4);   /* override one BG palette (CGB); reset on screen_reset */
+uint16_t race_color(uint8_t race);                   /* the race's map/ship colour */
+void bg_flash(uint16_t c);                          /* tint every BG palette's background (CGB), e.g. a hit flash */
+void bg_flash_end(void);
+void pal_ink(uint8_t slot, uint16_t ink);   /* BG palette = the current theme's background/lines with a different ink colour (CGB) */
+void spr_pal_load(uint8_t slot, const uint16_t *colors4);   /* override one OBJ palette (CGB) */
+void spr_pal_reset(void);                                   /* restore the standard OBJ palettes */
 void put_tile(uint8_t x, uint8_t y, uint8_t tile, uint8_t pal);
 void hline(uint8_t x, uint8_t y, uint8_t w);
 void vline(uint8_t x, uint8_t y, uint8_t h);
+extern const uint8_t sl_pal[5];   /* palette per production slider: SHIP DEF IND ECO TECH */
 void bar(uint8_t x, uint8_t y, uint8_t w, uint8_t pct, uint8_t pal);
 void header(const char *title, uint16_t turn);     /* turn 0 = no turn counter */
 void header_turn(uint16_t turn);
@@ -76,7 +85,7 @@ void spr_put(uint8_t n, uint8_t px, uint8_t py, uint8_t tile, uint8_t prop);   /
 void spr_hide(uint8_t n);
 
 /* sprite tiles (tiles_data.h cursor_tile order) */
-#define SPR_TILES   11
+#define SPR_TILES   14
 #define ST_CURSOR   0
 #define ST_SHIP_A   1
 #define ST_SHIP_B   2
@@ -88,11 +97,14 @@ void spr_hide(uint8_t n);
 #define ST_BOOM2    8
 #define ST_BOOM3    9
 #define ST_TURRET   10
+#define ST_MOON_L   11   /* title-screen moons */
+#define ST_MOON_M   12
+#define ST_MOON_S   13
 #define S_FLIP      0x20    /* mirror horizontally */
 #define S_BEHIND    0x80    /* drawn behind non-black background (planets) */
 
 /* ---- Misc ---- */
-void logo_build(void);                              /* LCD must be off */
+void logo_build(void) BANKED;                              /* LCD must be off */
 void logo_draw(uint8_t x, uint8_t y, const char *s, uint8_t pal);   /* each char = 2x2 tiles */
 char *fmt_u(char *d, uint16_t v);
 char *fmt_tenths(char *d, uint16_t v);
