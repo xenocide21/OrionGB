@@ -34,6 +34,9 @@ void play_tick(uint8_t screen) BANKED
     }
 }
 
+uint8_t contempt_get(void) BANKED { return blk[3]; }
+void contempt_set(uint8_t c) BANKED { blk[3] = c; }
+
 void play_get(uint16_t *hours, uint8_t *minutes) BANKED
 {
     uint16_t m = MIN;

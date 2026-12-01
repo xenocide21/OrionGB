@@ -652,6 +652,7 @@ void game_end_turn(void) BANKED
             if (tfx(g.player, FX_DIPLO) && (g.turn % 6) == 0) att_add(r, (int8_t)tfx(g.player, FX_DIPLO));
         }
     }
+    civ_review();
     enc_update();
     if (g.win != WIN_CONQUEST && g.turn % COUNCIL_EVERY == 0) g.council = 1;
 }

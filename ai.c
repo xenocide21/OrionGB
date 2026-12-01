@@ -612,7 +612,7 @@ static void start_enc(uint8_t r, uint8_t kind)
 {
     g.enc_race = r;
     g.enc_kind = kind;
-    g.races[r].enc_cd = (uint8_t)(24 + hash2(g.turn, (uint16_t)(r + 9)) % 20);
+    g.races[r].enc_cd = (uint8_t)(kind == ENC_TRADE ? 10 + hash2(g.turn, (uint16_t)(r + 9)) % 12 : 24 + hash2(g.turn, (uint16_t)(r + 9)) % 20);
 }
 
 static uint8_t made_contact(uint8_t r)
@@ -636,7 +636,7 @@ void enc_update(void) BANKED
         if (!made_contact(r)) continue;
         g.met = (uint8_t)(g.met | (1 << r));
         a = g.races[r].attitude;
-        if (a >= 60 && enc_tech_idx(r) != 0xFF) start_enc(r, ENC_TECH);
+        if (a >= 75 && enc_tech_idx(r) != 0xFF) start_enc(r, ENC_TECH);
         else if (a < 35 && g.races[g.player].credits >= 15) start_enc(r, ENC_DEMAND);
         else start_enc(r, ENC_HELLO);
         return;
@@ -652,9 +652,9 @@ void enc_update(void) BANKED
         if (rs->rel == REL_WAR) {
             if (systems_owned(g.player) >= (uint8_t)(2 * systems_owned(r) + 2)) start_enc(r, ENC_SURRENDER);   /* beaten: they yield */
             else if (a >= 50) start_enc(r, ENC_PEACE);               /* ceasefire offer */
-        } else if (a >= 45 && ((hash2(g.turn, (uint16_t)(r + 77)) >> 4) & 1) && trade_ai_offer(r)) {
+        } else if (a >= 40 && ((hash2(g.turn, (uint16_t)(r + 77)) >> 4) % 4) != 0 && trade_ai_offer(r)) {   /* usually (3 in 4) */
             start_enc(r, ENC_TRADE);                                 /* they want one of our technologies */
-        } else if (a >= 65 && enc_tech_idx(r) != 0xFF) {
+        } else if (a >= 80 && ((hash2(g.turn, (uint16_t)(r + 55)) >> 4) % 3) == 0 && enc_tech_idx(r) != 0xFF) {   /* free tech: rare gift */
             start_enc(r, ENC_TECH);
         } else if (a >= 55 && rs->rel < REL_PEACE) {
             start_enc(r, ENC_PEACE);

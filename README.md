@@ -27,4 +27,9 @@ Only needs Python 3 if you edit the art: change `tools/gen_tiles.py`, run `make 
 - tools/gen_music.py    song data -> music_data.h (6 tracks)
 - tools/render_ost.py   renders the songs to audio (needs numpy + scipy; ffmpeg to encode)
 - tools/gen_world.py   star positions for the 20x28 galaxy
+- scr_starmap.c full-screen star map (SELECT on the galaxy screen)
+- saturn_spin.c / planet_spin.c  rotating Saturn with moons, spinning planets
+- playtime.c    play time counter (end statistics)
+- dpad.c        free-cursor d-pad handling
+- tools/gen_portraits.py  race portraits with hostile/neutral/friendly faces
 - DESIGN.md     design doc and roadmap

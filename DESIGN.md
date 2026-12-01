@@ -291,3 +291,13 @@ Diplomacy screen: rows 10-12 are now cleared before the stats are drawn, so left
 
 ## dev18
 - Consistent palettes: `sl_pal[]` (gfx.c) shared by planet and colonies screens (focus text coloured by slider); tech fields coloured (CN gold, PL green, SH blue, CP red); fleet screen (destination blue, ship count gold, composition green); orders (colonize green, load/unload blue, invade red, counts gold).
+
+## v1.3 release
+- Version strings V1.3 / V1.3C; CHANGELOG.md added. Contents are dev8..dev18 (see sections above).
+- Planet screen reserve/bases row shortened (RES n BASES n) so large values fit in 19 columns.
+
+## v1.3 anti-idle (civilization rating)
+- civ.c: rating = systems + development (pop, factories, modules, bases) + fleet power. Player below 6/8 (easy), 7/8 (normal), 8/8 (hard) of the average rival's rating (after a 40/35/30 turn grace) gains CONTEMPT (+2 when under half). Contempt falls 2/turn when doing fine. 8+ rivals scorn you (attitudes sink), 20+ treaties lapse and the strongest rival declares war every 8 turns, 70+ rivals annex your weakest world every 5 turns. Counter lives in the PTM1 spare byte (playtime.c).
+- Diplomacy screen shows STANDING (RESPECTED / SLIPPING / SCORNED / HUNTED / DOOMED); end stats show CIV RATING and rank.
+- Encounter mix flipped: paid trade offers are common (attitude 40+, 3 in 4 checks, shorter cooldown), free tech gifts rare (attitude 80+, 1 in 3; first contact gift needs 75).
+- Host sim: sim/idle.c (idle player wiped out ~T185 easy, ~T130 normal, ~T100 hard).

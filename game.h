@@ -6,9 +6,9 @@
 
 /* ---- Sizes ------------------------------------------------------------ */
 #ifdef GBC_BUILD
-#define VERSION_TXT "NON-COMMERCIAL V1.2C"     /* Game Boy Color edition */
+#define VERSION_TXT "NON-COMMERCIAL V1.3C"     /* Game Boy Color edition */
 #else
-#define VERSION_TXT "NON-COMMERCIAL V1.2"
+#define VERSION_TXT "NON-COMMERCIAL V1.3"
 #endif
 
 #define MAX_SYSTEMS 48
@@ -290,6 +290,10 @@ void play_tick(uint8_t screen) BANKED;
 void play_get(uint16_t *hours, uint8_t *minutes) BANKED;
 void play_save(void) BANKED;
 void play_load(void) BANKED;
+uint8_t contempt_get(void) BANKED;              /* civ.c: how useless the galaxy thinks you are, 0..100 */
+void contempt_set(uint8_t c) BANKED;
+uint16_t civ_rating(uint8_t race) BANKED;
+void civ_review(void) BANKED;
 void dpad_reset(void) BANKED;                  /* free-cursor input: see dpad.c */
 uint8_t dpad_step(uint8_t keys) BANKED;
 void     turn_tick(void) BANKED;                     /* one step of end-turn progress */

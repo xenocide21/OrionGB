@@ -92,10 +92,10 @@ static void draw_build(void)
         text_w(1, 10, "NO SHIPYARD", 19, PAL_DIM);
     }
 
-    strcpy(b, "RESERVE ");
-    e = put_u(b + 8, (uint16_t)(p->reserve / 10));
-    strcpy(e, "  BASES ");
-    put_u(e + 8, p->bases);
+    strcpy(b, "RES ");
+    e = put_u(b + 4, (uint16_t)(p->reserve / 10));
+    strcpy(e, " BASES ");
+    put_u(e + 7, p->bases);
     text_w(1, 11, b, 19, PAL_UI);
 
     if (p->mod_build != NO_MOD) {

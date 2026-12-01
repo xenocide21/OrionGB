@@ -65,6 +65,20 @@ void end_enter(void) BANKED
     stat_row(13, "TROOPS LOST", g.stats.troops_lost);
     stat_row(14, "PLANETS TAKEN", g.stats.planets_taken);
     stat_row(15, "PLANETS LOST", g.stats.planets_lost);
+    {   /* civilization rating and rank among the empires in the game */
+        uint16_t me = civ_rating(g.player);
+        uint8_t r, rank = 1, n = 0;
+        char *q;
+        for (r = 0; r < NUM_RACES; r++) {
+            if (!((g.inplay >> r) & 1)) continue;
+            n++;
+            if (r != g.player && civ_rating(r) > me) rank++;
+        }
+        q = fmt_u(b, (uint16_t)(me >> 2));
+        *q++ = ' '; *q++ = '#'; q = fmt_u(q, rank); *q++ = '/'; q = fmt_u(q, n); *q = 0;
+        text(1, 16, "RATING", PAL_UI);
+        text_rw(11, 16, b, 8, rank == 1 ? PAL_GOLD : PAL_DIM);
+    }
     music_play(won ? TRK_FANFARE : TRK_DIRGE);
     erase_save();
     footer("A:TITLE");

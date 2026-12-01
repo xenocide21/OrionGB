@@ -93,6 +93,15 @@ void diplo_enter(void) BANKED
     sel = 0;
 
     header("DIPLOMACY", g.turn);
+    {   /* how the galaxy sees you: see civ.c */
+        uint8_t c = contempt_get();
+        text(1, 2, "STANDING", PAL_DIM);
+        if (c >= 70)      text(10, 2, "DOOMED", PAL_RED);
+        else if (c >= 20) text(10, 2, "HUNTED", PAL_RED);
+        else if (c >= 8)  text(10, 2, "SCORNED", PAL_GOLD);
+        else if (c)       text(10, 2, "SLIPPING", PAL_GOLD);
+        else              text(10, 2, "RESPECTED", PAL_GREEN);
+    }
     for (i = 0; i < nrow; i++) draw_row(i);
     hline(0, 9, SCREEN_W);
     draw_detail();

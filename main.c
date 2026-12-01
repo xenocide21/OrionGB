@@ -1,5 +1,5 @@
 /*
- * Orion GB - v1.2 GBC (dev8)
+ * Orion GB - v1.3 GBC
  * Unofficial, non-commercial fan project. Not affiliated with or endorsed by
  * the rights holders of Master of Orion.
  *
