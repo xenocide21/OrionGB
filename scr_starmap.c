@@ -150,10 +150,11 @@ static void ships_draw(void)
         if (done < 1) done = 1;
         x = (int16_t)(mx[f->loc] * 8 + ((int16_t)mx[f->dest] - mx[f->loc]) * 8 * done / (2 * tot));
         y = (int16_t)(my[f->loc] * 8 + ((int16_t)my[f->dest] - my[f->loc]) * 8 * done / (2 * tot));
+        if (slot >= MAX_SHIP_SPR) break;
         for (k = 0; k < 4; k++) if (slot_race[k] == f->owner) break;
         ship_show(slot++, (uint8_t)x, (uint8_t)y, (uint8_t)(k < 4 ? 4 + k : 1), (uint8_t)((tick >> 4) & 1));
     }
-    while (slot < MAX_FLEETS) ship_hide(slot++);
+    while (slot < MAX_SHIP_SPR) ship_hide(slot++);
 }
 
 static void show_popup(void)
@@ -288,6 +289,6 @@ uint8_t starmap_update(uint8_t keys, uint8_t pressed) BANKED
         if (st) move_cursor(st);
     }
     if (pressed & J_A) show_popup();
-    if (pressed & (J_B | J_SELECT)) { uint8_t k; cursor_hide(); for (k = 0; k < MAX_FLEETS; k++) ship_hide(k); spr_pal_reset(); return SCR_GALAXY; }
+    if (pressed & (J_B | J_SELECT)) { uint8_t k; cursor_hide(); for (k = 0; k < MAX_SHIP_SPR; k++) ship_hide(k); spr_pal_reset(); return SCR_GALAXY; }
     return SCR_STAY;
 }
