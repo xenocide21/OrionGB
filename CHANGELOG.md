@@ -1,5 +1,12 @@
 # Orion GB changelog
 
+## 1.4.3
+- FIXED: the first 1.4.3 build showed a blank/red screen: the always-loaded ROM bank 0 had overflowed by ~180 bytes. The save converter now lives in a banked file (bank 0 has only a few bytes to spare, so new always-loaded code must go in banked files).
+- CHANGED: the galaxy now has 48 fleet slots (was 32), shared by all empires, for huge galaxies. Each slot costs 18 bytes of RAM; about 830 bytes
+  are still free for the stack. Saves from 1.4.2 and earlier are converted automatically when loaded (and the attract-mode demo too).
+- Fleet slots and sprites are separate things now: the maps still show at most 32 ships in flight as markers.
+- Link play: both Game Boys must run 1.4.3 (the game state that crosses the cable has grown).
+
 ## 1.4.2
 - FIXED: in big late-game empires fleets could not be sent ("CAN'T GO THERE"), even between your own worlds, and newly built ships could vanish.
   The galaxy has 32 fleet slots shared by every empire; when they ran out a fleet could not be split and nothing new could appear.

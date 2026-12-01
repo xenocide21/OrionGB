@@ -118,10 +118,11 @@ static void ships_draw(void)
         x = (int16_t)((sys_x[f->loc] - cam_x) * 8 + ((int16_t)sys_x[f->dest] - sys_x[f->loc]) * 8 * done / (2 * tot));
         y = (int16_t)((sys_y[f->loc] - cam_y) * 8 + ((int16_t)sys_y[f->dest] - sys_y[f->loc]) * 8 * done / (2 * tot));
         if (x < 0 || y < 0 || x > VIEW_W * 8 - 8 || y > VIEW_H * 8 - 8) continue;
+        if (slot >= MAX_SHIP_SPR) break;
         ship_show(slot++, (uint8_t)(MAP_X0 * 8 + x), (uint8_t)(MAP_Y0 * 8 + y),
                   (uint8_t)(race_class(f->owner) + 1), (uint8_t)((tick >> 4) & 1));
     }
-    while (slot < MAX_FLEETS) ship_hide(slot++);
+    while (slot < MAX_SHIP_SPR) ship_hide(slot++);
 }
 
 static void cursor_update(void)

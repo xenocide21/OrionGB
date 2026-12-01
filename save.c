@@ -47,12 +47,15 @@ static void block_write(uint8_t *base, const uint8_t *magic, const void *data, u
     memcpy(base + 6, data, len);
 }
 
+/* Saves made before 1.4.3 hold 32 fleet slots; game_widen() (ships.c, banked: bank 0 is full) converts them. */
+#define OLD_SIZE ((uint16_t)(sizeof(Game) - (uint16_t)(MAX_FLEETS - OLD_FLEETS) * sizeof(Fleet)))
+
 uint8_t save_exists(void)
 {
     uint8_t ok;
     ENABLE_RAM;
     SWITCH_RAM(0);
-    ok = block_valid(GAME_BASE, GAME_MAGIC, sizeof(Game));
+    ok = block_valid(GAME_BASE, GAME_MAGIC, sizeof(Game)) || block_valid(GAME_BASE, GAME_MAGIC, OLD_SIZE);
     DISABLE_RAM;
     return ok;
 }
@@ -74,6 +77,11 @@ uint8_t load_game(void)
     SWITCH_RAM(0);
     ok = block_valid(GAME_BASE, GAME_MAGIC, sizeof(Game));
     if (ok) memcpy(&g, GAME_BASE + 6, sizeof(Game));
+    else if (block_valid(GAME_BASE, GAME_MAGIC, OLD_SIZE)) {       /* a save from before the fleet slots grew */
+        memcpy(&g, GAME_BASE + 6, OLD_SIZE);
+        game_widen();
+        ok = 1;
+    }
     DISABLE_RAM;
     if (ok) play_load();
     return ok;

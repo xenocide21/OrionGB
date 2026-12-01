@@ -6,9 +6,9 @@
 
 /* ---- Sizes ------------------------------------------------------------ */
 #ifdef GBC_BUILD
-#define VERSION_TXT "NON-COMM V1.4.2C"     /* Game Boy Color edition */
+#define VERSION_TXT "NON-COMM V1.4.3C"     /* Game Boy Color edition */
 #else
-#define VERSION_TXT "NON-COMM V1.4.2"
+#define VERSION_TXT "NON-COMM V1.4.3"
 #endif
 
 #define MAX_SYSTEMS 48
@@ -17,7 +17,9 @@
 #define WORLD_W     (world_w)    /* galaxy size in map tiles (set by map_build); the screen shows 10x14 of it */
 #define WORLD_H     (world_h)
 #define NUM_RACES   6
-#define MAX_FLEETS  32
+#define MAX_FLEETS  48      /* fleet slots shared by every empire (v1.4.3: was 32; each slot costs 18 bytes of RAM) */
+#define OLD_FLEETS  32      /* the slot count of saves made before 1.4.3 (game_widen converts them) */
+#define MAX_SHIP_SPR 32     /* in-flight ship markers on the maps are sprites 1..32 */
 #define BASE_HP     12     /* defense base: stationary gun */
 #define BASE_ATK    5
 #define NUM_SHIPS   10     /* design slots per empire (Fleet.n[] is indexed by design) */
@@ -236,7 +238,8 @@ extern uint8_t n_battles;
 extern uint8_t mp_buf[];                 /* link scratch: one order record; on the host between turns [0] = fights kept for the guest, then Battle records */
 #define MP_NBAT ((sizeof(Design) * NUM_SHIPS - 1) / sizeof(Battle))
 uint8_t mp_council(uint8_t vote) BANKED;
-uint16_t save_checksum(const uint8_t *p, uint16_t n);              /* save.c */
+uint16_t save_checksum(const uint8_t *p, uint16_t n);
+void game_widen(void) BANKED;                    /* save.c: turn an old-layout Game (32 fleet slots) sitting in g into the current layout */              /* save.c */
 void mp_save(void) BANKED;               /* host: the link extras to go with save_game() */
 extern uint8_t mp_lost;                  /* 1 = a link game dropped: no autosave until a new game or a resume */ /* link: both humans vote; returns the winning race or 0xFF */
 extern uint8_t battle_pos;      /* which battle the scene is showing */
