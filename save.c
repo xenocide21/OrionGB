@@ -1,0 +1,109 @@
+#include <gb/gb.h>
+#include <string.h>
+#include "game.h"
+
+/*
+ * Save data lives in cartridge SRAM (MBC5 + RAM + battery, 8 KB):
+ *   0xA000  game block    "OGB9" + checksum(2) + Game struct
+ *   0xB000  options block "OPT1" + checksum(2) + Options struct
+ * Bump the magic when the Game struct changes so old saves are ignored.
+ */
+#define GAME_BASE ((uint8_t *)0xA000)
+#define OPT_BASE  ((uint8_t *)0xB000)
+
+static const uint8_t GAME_MAGIC[4] = { 'O', 'G', 'B', '9' };
+static const uint8_t OPT_MAGIC[4]  = { 'O', 'P', 'T', '1' };
+
+static uint16_t checksum(const uint8_t *p, uint16_t n)
+{
+    uint16_t s = 0x1234;
+    while (n--) {
+        s = (uint16_t)((s << 1) | (s >> 15));
+        s ^= *p++;
+        s += 0x0101;
+    }
+    return s;
+}
+
+static uint8_t block_valid(const uint8_t *base, const uint8_t *magic, uint16_t len)
+{
+    uint8_t i;
+    uint16_t stored;
+    for (i = 0; i < 4; i++) {
+        if (base[i] != magic[i]) return 0;
+    }
+    stored = (uint16_t)(base[4] | ((uint16_t)base[5] << 8));
+    return checksum(base + 6, len) == stored;
+}
+
+static void block_write(uint8_t *base, const uint8_t *magic, const void *data, uint16_t len)
+{
+    uint8_t i;
+    uint16_t c = checksum((const uint8_t *)data, len);
+    for (i = 0; i < 4; i++) base[i] = magic[i];
+    base[4] = (uint8_t)(c & 0xFF);
+    base[5] = (uint8_t)(c >> 8);
+    memcpy(base + 6, data, len);
+}
+
+uint8_t save_exists(void)
+{
+    uint8_t ok;
+    ENABLE_RAM;
+    SWITCH_RAM(0);
+    ok = block_valid(GAME_BASE, GAME_MAGIC, sizeof(Game));
+    DISABLE_RAM;
+    return ok;
+}
+
+void save_game(void)
+{
+    ENABLE_RAM;
+    SWITCH_RAM(0);
+    block_write(GAME_BASE, GAME_MAGIC, &g, sizeof(Game));
+    DISABLE_RAM;
+}
+
+uint8_t load_game(void)
+{
+    uint8_t ok;
+    ENABLE_RAM;
+    SWITCH_RAM(0);
+    ok = block_valid(GAME_BASE, GAME_MAGIC, sizeof(Game));
+    if (ok) memcpy(&g, GAME_BASE + 6, sizeof(Game));
+    DISABLE_RAM;
+    return ok;
+}
+
+void erase_save(void)
+{
+    ENABLE_RAM;
+    SWITCH_RAM(0);
+    GAME_BASE[0] = 0;
+    GAME_BASE[1] = 0;
+    DISABLE_RAM;
+}
+
+void options_load(void)
+{
+    uint8_t ok;
+    ENABLE_RAM;
+    SWITCH_RAM(0);
+    ok = block_valid(OPT_BASE, OPT_MAGIC, sizeof(Options));
+    if (ok) memcpy(&opt, OPT_BASE + 6, sizeof(Options));
+    DISABLE_RAM;
+    if (!ok) {
+        opt.sfx = 1;
+        opt.music = 1;
+        opt.difficulty = 1;
+        opt.autosave = 1;
+    }
+}
+
+void options_save(void)
+{
+    ENABLE_RAM;
+    SWITCH_RAM(0);
+    block_write(OPT_BASE, OPT_MAGIC, &opt, sizeof(Options));
+    DISABLE_RAM;
+}

@@ -1,0 +1,360 @@
+#ifndef GAME_H
+#define GAME_H
+
+#include <gb/gb.h>
+#include <stdint.h>
+
+/* ---- Sizes ------------------------------------------------------------ */
+#define MAX_SYSTEMS 48
+#define LAT_SYSTEMS 24   /* the hand-made lattice galaxy */
+#define NUM_SYSTEMS (g.nsys)     /* systems in THIS galaxy: 16 / 24 / 32 / 48 */
+#define WORLD_W     (world_w)    /* galaxy size in map tiles (set by map_build); the screen shows 10x14 of it */
+#define WORLD_H     (world_h)
+#define NUM_RACES   6
+#define MAX_FLEETS  32
+#define BASE_HP     12     /* defense base: stationary gun */
+#define BASE_ATK    5
+#define NUM_SHIPS   6
+#define NUM_CATS    4      /* technology categories */
+#define TIERS       8      /* tiers per category; each tier offers two techs, you research one */
+#define NUM_TECH    (NUM_CATS * TIERS * 2)
+#define NUM_SL      5      /* production ratio bars */
+#define NUM_MODS    14
+#define MAX_BASES   9
+
+#define NO_OWNER 0xFF
+#define NO_SYS   0xFF
+#define NO_DEST  0xFF
+
+/* ---- Enums ------------------------------------------------------------ */
+enum { RACE_TERRAN, RACE_COGWRIGHT, RACE_SSKAR, RACE_URSARI, RACE_PANTHARI, RACE_CORVARI };
+enum { REL_WAR, REL_NEUTRAL, REL_PEACE, REL_ALLIED };
+enum { CLS_NEUTRAL, CLS_YOURS, CLS_FRIEND, CLS_ENEMY };   /* how a system is drawn */
+
+/* Ship types. Combat triangle: FIGHTER beats CRUISER, CRUISER beats DESTROYER,
+ * DESTROYER beats FIGHTER. The last three do not fight. */
+enum { SH_FIGHTER, SH_DESTROYER, SH_CRUISER, SH_SCOUT, SH_COLONIZER, SH_TRANSPORT };
+
+/* Production ratio bars (percent of the planet's production each). */
+enum { SL_SHIP, SL_DEF, SL_IND, SL_ECO, SL_TECH };
+
+/* Planet modules (buildings). All but the shipyard are unlocked by technology. */
+enum {
+    MOD_SHIPYARD, MOD_BIODOME, MOD_HYDRO, MOD_ATMOS, MOD_SOIL, MOD_BANK, MOD_STOCK,
+    MOD_DIPLO, MOD_ROBO, MOD_RECYCLE, MOD_SCANNER, MOD_LAB, MOD_SHIELD, MOD_CLONE
+};
+#define NO_MOD 0xFF
+
+/* Planet flags (set by end-of-turn processing, read by the screens). */
+#define PF_STARVE 1     /* population is dying of hunger */
+#define PF_IMPORT 2     /* receiving food shipments */
+#define PF_WASTE  4     /* pollution is not fully cleaned */
+#define PF_ECOFED 8     /* food is being grown by the ECO bar */
+
+/* Diplomatic encounters */
+enum { ENC_NONE, ENC_HELLO, ENC_DEMAND, ENC_TECH, ENC_PEACE, ENC_WAR, ENC_TRADE, ENC_SURRENDER };
+enum { OUT_NONE, OUT_BYE, OUT_PEACE, OUT_NOPEACE, OUT_PAID, OUT_BROKE, OUT_REFUSED, OUT_WAR, OUT_TECH, OUT_DECLINED, OUT_TRADED, OUT_SURRENDER };
+
+/* New-game choices */
+enum { MAP_LATTICE, MAP_SPIRAL, MAP_RANDOM, NUM_MAPS };
+enum { SZ_SMALL, SZ_MEDIUM, SZ_LARGE, SZ_HUGE, NUM_SIZES };   /* 16 / 24 / 32 / 48 systems */
+enum { RICH_LOW, RICH_NORMAL, RICH_HIGH };
+enum { WIN_CONQUEST, WIN_DIPLOMACY, WIN_EITHER };
+/* How the game ended (Game.outcome) */
+enum { OC_NONE, OC_CONQUEST, OC_COUNCIL_WIN, OC_LOST, OC_COUNCIL_LOSS };
+#define COUNCIL_EVERY 20
+#define BOMBARD_TECHS 8       /* Starships techs needed for cruiser bombardment */
+#define SUPPLY_PER_PLANET 7000   /* fleet value (tenths of PP) each planet supports for free */   /* turns between Supreme Leader votes */
+
+/* Technology categories */
+enum { CAT_CONSTRUCT, CAT_PLANET, CAT_SHIPS, CAT_COMPUTER };
+
+/* Technology effects (tech.c). A tech has one effect and a value. */
+enum {
+    FX_NONE, FX_FACT_OUT, FX_FACT_COST, FX_SHIP_COST, FX_BASE_COST, FX_WASTE, FX_OPS,
+    FX_ARMOR, FX_DEF, FX_ATK, FX_SPEED, FX_GROWTH, FX_FOOD, FX_TERRA, FX_PROD, FX_RP,
+    FX_CREDITS, FX_SCAN, FX_DIPLO, FX_MAXPOP, FX_UNLOCK, NUM_FX
+};
+
+/* Planet types (illustration + flavor) */
+enum { PT_TERRAN, PT_OCEAN, PT_DESERT, PT_ICE, PT_BARREN, PT_LAVA, NUM_PTYPES };
+
+/* Screen ids (see main.c) */
+enum {
+    SCR_TITLE, SCR_RACE, SCR_GALAXY, SCR_PLANET, SCR_BUILD,
+    SCR_FLEET, SCR_DIPLO, SCR_TECH, SCR_OPTIONS, SCR_ORDER, SCR_COLONIES, SCR_ENCOUNTER, SCR_END, SCR_MODS, SCR_MAP, SCR_SETUP, SCR_COUNCIL, SCR_TRADE, SCR_BATTLE, SCR_INTRO, SCR_COUNT
+};
+#define SCR_STAY 0xFF   /* returned by update(): remain on this screen */
+
+/* ---- Game data (everything in here is written to the save) ------------- */
+typedef struct {
+    uint8_t  owner;        /* race id, or NO_OWNER */
+    uint8_t  bases;        /* defense bases */
+    uint8_t  type;         /* PT_* (terraforming changes it) */
+    uint8_t  mineral;      /* 0 poor, 1 normal, 2 rich, 3 ultra rich: factory output multiplier */
+    uint16_t pop;          /* population in tenths (52 = 5.2) */
+    uint16_t max_pop;      /* base capacity (terraforming adds to it) */
+    uint8_t  pop_acc;      /* fractional population growth */
+    uint8_t  fact;         /* factories */
+    uint8_t  waste;        /* uncleaned industrial waste */
+    uint8_t  terra;        /* bits 0-1: size stage, bits 2-3: soil stage */
+    uint8_t  sl[NUM_SL];   /* ratio bars, percent, sum 100 (SL_*) */
+    uint8_t  lock;         /* bitmask of locked ratio bars */
+    uint8_t  ship;         /* SH_* type this planet builds */
+    uint8_t  reloc;        /* new ships fly to this system (NO_DEST = stay) */
+    uint8_t  flags;        /* PF_* */
+    uint8_t  mod_build;    /* module under construction or NO_MOD */
+    uint8_t  rethink;      /* AI: choose new production settings next turn */
+    uint16_t sprog;        /* ship progress, tenths of PP */
+    uint16_t dprog;        /* base progress */
+    uint16_t iprog;        /* factory progress */
+    uint16_t eprog;        /* terraforming progress */
+    uint16_t reserve;      /* overflow production, spent on modules and ships */
+    uint16_t mods;         /* bitmask of built modules (1 << MOD_*) */
+    uint16_t mprog;        /* module progress */
+} Planet;
+
+typedef struct {
+    uint8_t owner;         /* race id, or NO_OWNER = unused slot */
+    uint8_t loc;           /* current system (origin while travelling) */
+    uint8_t dest;          /* destination system or NO_DEST */
+    uint8_t eta;           /* turns left while travelling */
+    uint8_t n[NUM_SHIPS];  /* ships of each type */
+    uint8_t cargo;         /* population carried by transports, tenths */
+    uint16_t wound;        /* hit points of damage the fleet has taken (repaired at a shipyard) */
+} Fleet;
+
+typedef struct {
+    uint8_t  rel;          /* REL_* toward the player */
+    uint8_t  attitude;     /* 0..100, how much the AI likes the player */
+    uint8_t  tier[NUM_CATS];   /* tiers completed per category */
+    uint16_t own[NUM_CATS];    /* owned techs: bit (tier*2 + option) */
+    uint8_t  rcat;         /* category being researched, or 0xFF */
+    uint8_t  ropt;         /* which of the two options */
+    uint16_t rp;           /* research points banked toward the current tier, tenths */
+    uint16_t credits;
+    uint8_t  broke;        /* 1 = could not pay upkeep last turn (modules are offline) */
+    uint8_t  explored[6];  /* bitmask of systems this race has seen */
+    uint8_t  enc_cd;       /* turns until this race may contact the player again */
+} RaceState;
+
+typedef struct {
+    uint16_t ships_killed, ships_lost;     /* enemy / own ships destroyed in battle */
+    uint16_t troops_killed, troops_lost;   /* enemy / own troops lost in invasions (whole population units) */
+    uint8_t  planets_taken, planets_lost;  /* planets the player captured / lost to invasion */
+} Stats;
+
+typedef struct {
+    uint16_t  turn;
+    uint8_t   player;      /* race id of the human player */
+    uint8_t   sel;         /* selected system on the galaxy map */
+    uint8_t   met;         /* bitmask of races that have made contact with the player */
+    uint8_t   inplay;      /* bitmask of the races in this game */
+    uint8_t   enc_race;    /* pending diplomatic encounter (shown after end turn) */
+    uint8_t   enc_kind;    /* ENC_* */
+    uint8_t   enc_a;       /* ENC_TRADE: tech they want from you */
+    uint8_t   enc_b;       /* ENC_TRADE: tech they offer, or 0xFF */
+    uint16_t  enc_c;       /* ENC_TRADE: credits they offer */
+    uint8_t   map, opps, rich, win;   /* new-game choices */
+    uint16_t  seed;        /* map generator seed */
+    uint8_t   outcome;     /* OC_* once the game is over */
+    uint8_t   council;     /* 1 = a Supreme Leader vote is due */
+    uint8_t   nsys;        /* systems in this galaxy */
+    uint8_t   size;        /* SZ_* */
+    Planet    planets[MAX_SYSTEMS];
+    Fleet     fleets[MAX_FLEETS];
+    RaceState races[NUM_RACES];
+    uint8_t   arel[NUM_RACES][NUM_RACES];   /* AI-to-AI relation (REL_*), 0xFF = never met */
+    uint8_t   aatt[NUM_RACES][NUM_RACES];   /* AI-to-AI attitude 0..100 */
+    Stats     stats;       /* war record, shown when the game ends */
+} Game;
+
+typedef struct {
+    uint8_t sfx;
+    uint8_t music;
+    uint8_t difficulty;    /* 0 easy, 1 normal, 2 hard */
+    uint8_t autosave;
+} Options;
+
+/* Pending fleet order (not saved): set by the fleet screen, completed on the galaxy map. */
+typedef struct {
+    uint8_t active;
+    uint8_t reloc;         /* 1 = choosing a relocation target for planet `fleet` */
+    uint8_t fleet;
+    uint8_t cnt[NUM_SHIPS];
+} Order;
+
+/* Record of this turn's fights, replayed as battle scenes (not saved). Snapshot 0 = before, 1..rounds = after each round. */
+#define MAX_BATTLES 6
+typedef struct { uint8_t n[NUM_SHIPS]; uint8_t bases; uint8_t hp; } BSnap;     /* hp = % of the side's full starting health */
+typedef struct {
+    uint8_t sys, foe, owner;      /* system, the AI empire fought, planet owner (NO_OWNER = open space) */
+    uint8_t rounds, result;       /* result: 0 standoff, 1 you won, 2 you lost */
+    uint8_t pts, ptd, hts, htd;   /* attack / defense tech bonus percent, you and them */
+    BSnap p[4], h[4];
+} Battle;
+extern Battle battles[MAX_BATTLES];
+extern uint8_t n_battles;
+extern uint8_t battle_pos;      /* which battle the scene is showing */
+uint8_t turn_followup(void) BANKED;      /* what to show after a turn: end screen, council, encounter or SCR_STAY */
+
+extern Game g;
+extern Options opt;
+extern Order ord;
+extern uint8_t back_to;       /* screen the planet view returns to (SCR_GALAXY by default) */
+extern char ev_text[24];     /* last notable event from end-of-turn processing ("" = none) */
+
+/* ---- Constant tables (data.c, always in ROM bank 0) ---------------------- */
+extern uint8_t sys_x[MAX_SYSTEMS];                    /* filled by map_build() */
+extern uint8_t sys_y[MAX_SYSTEMS];
+extern const char *sys_name[MAX_SYSTEMS];
+extern const char *const sys_name_base[MAX_SYSTEMS];
+extern uint8_t world_w, world_h;
+extern const uint8_t size_systems[NUM_SIZES];
+
+typedef struct { uint8_t race, map, opps, rich, win; uint16_t seed; uint8_t size; } NewGame;   /* seed 0 = pick one */
+extern NewGame ng;                                    /* choices made on the new-game screens (not saved) */
+extern const uint8_t sys_ptype[LAT_SYSTEMS];
+extern const uint8_t sys_maxpop[LAT_SYSTEMS];
+
+typedef struct {
+    const char *name;
+    const char *desc1;
+    const char *desc2;
+    uint8_t growth;        /* % pop growth rate */
+    uint8_t prod_mult;     /* production per pop, x10 */
+} RaceInfo;
+extern const RaceInfo race_info[NUM_RACES];
+extern const char *const rel_name[4];
+extern const uint8_t ai_base[NUM_RACES];     /* baseline attitude: the race's temperament */
+
+typedef struct {
+    const char *name;
+    uint16_t cost;         /* tenths of PP */
+    uint8_t  atk;
+    uint8_t  hp;
+    uint8_t  speed;        /* tiles per turn */
+    uint8_t  req_tech;     /* SHIPS tech level needed */
+    const char *line1;
+    const char *line2;
+} ShipInfo;
+extern const ShipInfo ship_info[NUM_SHIPS];
+
+extern const char *const sl_name[NUM_SL];
+extern const char *const cat_name[NUM_CATS];
+extern const char *const mineral_name[4];
+extern const uint8_t sys_mineral[LAT_SYSTEMS];
+extern const char *const ptype_name[NUM_PTYPES];
+
+/* ---- Game logic (game.c, banked) ----------------------------------------- */
+void     game_new(uint8_t player_race) BANKED;       /* uses ng for map and options */
+void     map_build(void) BANKED;                     /* sys_x/sys_y/sys_name from g.map and g.seed */
+void     map_fill_planets(void) BANKED;              /* planet types, sizes and minerals for the map */
+uint8_t  map_home(uint8_t k) BANKED;                 /* home system of empire k (0 = the player's) */
+uint8_t  council_ai_vote(uint8_t race) BANKED;       /* who an AI votes for (a race id) */
+uint8_t  council_winner(uint8_t player_vote) BANKED; /* race that got every vote, or 0xFF */
+void     game_end_turn(void) BANKED;
+uint8_t  sys_class(uint8_t sys) BANKED;
+void     repair_fleets(void) BANKED;      /* idle damaged fleets at an own shipyard planet are restored */
+uint16_t fleet_maxhp(const Fleet *f) BANKED;
+uint8_t  race_class(uint8_t owner) BANKED;
+uint8_t  fleet_trip(uint8_t fi) BANKED;
+uint8_t  ships_at(uint8_t sys) BANKED;          /* stationary ships of any owner */
+uint8_t  systems_owned(uint8_t race) BANKED;
+uint8_t  ships_owned(uint8_t race) BANKED;
+uint16_t planet_prod(uint8_t sys) BANKED;       /* production per turn, tenths of PP */
+uint16_t planet_growth(uint8_t sys) BANKED;     /* pop growth per turn, hundredths of a tenth */
+uint16_t pop_cap(uint8_t sys) BANKED;           /* effective max population, tenths */
+uint8_t  fact_max(uint8_t sys) BANKED;          /* factories the planet can ever operate */
+uint8_t  fact_oper(uint8_t sys) BANKED;         /* factories operated right now */
+uint16_t waste_gen(uint8_t sys) BANKED;
+void     planet_alloc(uint8_t sys, uint8_t *pct5) BANKED;   /* effective ratio bars (eco forced up to cleaning) */
+uint8_t  slider_set(uint8_t sys, uint8_t row, uint8_t pct) BANKED;
+uint8_t  planet_food(uint8_t sys, int16_t *delta) BANKED;   /* 0 clean, 1 eco-fed, 2 import, 3 starving */
+uint16_t ship_cost(uint8_t race, uint8_t type) BANKED;
+uint16_t fact_cost(uint8_t race) BANKED;
+uint16_t base_cost(uint8_t race) BANKED;
+uint8_t  ship_unlocked(uint8_t race, uint8_t type) BANKED;
+uint8_t  ship_speed(uint8_t race, uint8_t type) BANKED;
+uint8_t  mod_on(uint8_t sys, uint8_t m) BANKED;
+uint8_t  mod_can_build(uint8_t sys, uint8_t m) BANKED;
+void     mod_start(uint8_t sys, uint8_t m) BANKED;
+uint8_t  planet_habit(uint8_t sys) BANKED;                   /* natural food %: 120 lush .. 30 hostile */
+uint8_t  terra_task(uint8_t sys, uint16_t *cost) BANKED;    /* 0 none, 1 size, 2 atmosphere, 3 soil */
+uint8_t  ship_eta(uint8_t sys) BANKED;                      /* turns to the next ship, 0 = n/a */
+void     init_colony(uint8_t sys, uint8_t owner, uint16_t pop) BANKED;
+int16_t  credits_income(uint8_t race) BANKED;   /* net per turn */
+void     credits_parts(uint8_t race, uint16_t *tax, uint16_t *trade, uint16_t *upkeep) BANKED;
+uint16_t rp_income(uint8_t race) BANKED;        /* research per turn, tenths */
+uint16_t planet_rp(uint8_t sys) BANKED;
+
+/* tech.c (banked): technology tree, effects, modules */
+void     fx_refresh(void) BANKED;                        /* recompute cached effects (call after any tech change) */
+uint8_t  tfx(uint8_t race, uint8_t fx) BANKED;           /* summed effect value */
+uint16_t mods_unlocked(uint8_t race) BANKED;             /* bitmask of modules the race may build */
+uint8_t  tech_has(uint8_t race, uint8_t idx) BANKED;
+uint8_t  tech_idx(uint8_t cat, uint8_t tier, uint8_t opt) BANKED;
+uint16_t tech_tier_cost(uint8_t tier) BANKED;            /* tenths of RP */
+uint8_t  tech_grant(uint8_t race, uint8_t idx) BANKED;   /* 1 = newly acquired */
+void     tech_name(uint8_t idx, char *out) BANKED;       /* out: at least 17 bytes */
+void     tech_fx_text(uint8_t idx, char *out) BANKED;    /* out: at least 21 bytes */
+void     tech_set_target(uint8_t race, uint8_t cat, uint8_t opt) BANKED;
+uint8_t  tech_research(uint8_t race) BANKED;             /* bank this turn's RP; returns tech idx finished or 0xFF */
+uint8_t  tech_obtainable(uint8_t race, uint8_t from) BANKED;   /* a tech `from` has that `race` can acquire, or 0xFF */
+uint8_t  tech_trade(uint8_t race) BANKED;                /* player trades with `race`: TR_* */
+uint8_t  tech_count(uint8_t race) BANKED;
+enum { TR_OK, TR_NOTHING, TR_NOGIVE, TR_REFUSED, TR_BROKE, TR_WAR };
+/* Trade negotiation (tech.c) */
+enum { TD_OK, TD_NOTHING, TD_LOW, TD_INSULT, TD_BROKE, TD_WAR, TD_NOTALK };
+uint16_t tech_value(uint8_t idx) BANKED;                         /* what a technology is worth, in credits */
+uint8_t  tech_can_get(uint8_t race, uint8_t idx) BANKED;         /* race lacks it and has the tier for it */
+uint8_t  trade_wants(uint8_t race, uint8_t *out) BANKED;         /* techs `race` has that you can get; returns count */
+uint8_t  trade_gives(uint8_t race, uint8_t *out) BANKED;         /* your techs that `race` can use; returns count */
+uint16_t trade_need(uint8_t race, uint8_t want) BANKED;          /* value they ask for `want` at their current mood */
+uint8_t  trade_deal(uint8_t race, uint8_t want, const uint8_t *offer, uint8_t n, uint16_t credits) BANKED;   /* TD_* */
+uint8_t  trade_ai_offer(uint8_t race) BANKED;                    /* fills g.enc_a/b/c: what they want and offer */
+void     mod_info(uint8_t m, char *name, char *l1, char *l2, uint16_t *cost, uint8_t *upkeep) BANKED;
+uint16_t mod_cost(uint8_t m) BANKED;
+uint8_t  mod_upkeep(uint8_t m) BANKED;
+uint8_t  at_war(uint8_t a, uint8_t b) BANKED;   /* are these two empires at war? */
+uint8_t  fleet_total(const Fleet *f) BANKED;
+uint8_t  sys_dist(uint8_t a, uint8_t b) BANKED;               /* travel distance in tiles */
+void     explore_around(uint8_t race, uint8_t sys, uint8_t radius) BANKED;  /* mark systems within radius as seen */
+uint8_t  can_invade(uint8_t fi) BANKED;
+uint8_t  do_invade(uint8_t fi) BANKED;     /* 2 = captured, 1 = repelled */
+void     att_add(uint8_t race, int8_t delta) BANKED;
+
+/* ai.c (banked) */
+void     ai_turn(void) BANKED;             /* all AI empires act */
+uint8_t  ai_temper(uint8_t r) BANKED;      /* an AI's starting mood toward the player (nature plus old grudges) */
+void     enc_update(void) BANKED;          /* contact + periodic encounters */
+uint16_t enc_demand_amount(void) BANKED;
+uint8_t  enc_tech_idx(uint8_t race) BANKED;                /* tech they could give us, or 0xFF */
+uint8_t  enc_resolve(uint8_t choice) BANKED;               /* returns OUT_* */
+
+uint8_t  fleet_eta(uint8_t fi, uint8_t dest, const uint8_t *cnt) BANKED;    /* turns, 0 = can't go */
+uint8_t  fleet_send(uint8_t fi, uint8_t dest, const uint8_t *cnt) BANKED;   /* 1 = ordered */
+uint8_t  can_colonize(uint8_t fi) BANKED;
+uint8_t  do_colonize(uint8_t fi) BANKED;
+uint8_t  pop_load(uint8_t fi) BANKED;      /* returns tenths of pop moved */
+uint8_t  pop_unload(uint8_t fi) BANKED;
+void     merge_idle(uint8_t sys, uint8_t owner) BANKED;
+void     add_ship(uint8_t owner, uint8_t sys, uint8_t type) BANKED;   /* one ship joins the idle fleet at sys */
+void     move_fleets(void) BANKED;
+void     resolve_battles(void) BANKED;
+void     bombard_planets(void) BANKED;     /* cruisers (8 starship techs) knock out enemy bases */
+uint8_t  can_bombard(uint8_t race) BANKED;
+
+#define EXPLORED_BYTES 6
+#define EXPLORED_BY(r, i) (g.races[r].explored[(i) >> 3] & (1 << ((i) & 7)))
+#define EXPLORED(i) EXPLORED_BY(g.player, i)
+
+/* ---- Save data (save.c) ------------------------------------------------- */
+uint8_t save_exists(void);
+void    save_game(void);
+uint8_t load_game(void);
+void    erase_save(void);
+void    options_load(void);
+void    options_save(void);
+
+#endif
