@@ -6,7 +6,7 @@
 
 /* ---- Sizes ------------------------------------------------------------ */
 #ifdef GBC_BUILD
-#define VERSION_TXT "NON-COMM V1.4C DEV1"     /* Game Boy Color edition */
+#define VERSION_TXT "NON-COMM V1.4C DEV2"     /* Game Boy Color edition */
 #else
 #define VERSION_TXT "NON-COMMERCIAL V1.4"
 #endif
@@ -233,6 +233,12 @@ typedef struct {
 } Battle;
 extern Battle battles[MAX_BATTLES];
 extern uint8_t n_battles;
+extern uint8_t mp_buf[];                 /* link scratch: one order record; on the host between turns [0] = fights kept for the guest, then Battle records */
+#define MP_NBAT ((sizeof(Design) * NUM_SHIPS - 1) / sizeof(Battle))
+uint8_t mp_council(uint8_t vote) BANKED;
+uint16_t save_checksum(const uint8_t *p, uint16_t n);              /* save.c */
+void mp_save(void) BANKED;               /* host: the link extras to go with save_game() */
+extern uint8_t mp_lost;                  /* 1 = a link game dropped: no autosave until a new game or a resume */ /* link: both humans vote; returns the winning race or 0xFF */
 extern uint8_t battle_pos;      /* which battle the scene is showing */
 uint8_t turn_followup(void) BANKED;      /* what to show after a turn: end screen, council, encounter or SCR_STAY */
 

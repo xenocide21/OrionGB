@@ -25,9 +25,10 @@ static void draw_votes(void)
     uint8_t i, y = 3;
     char b[12];
     for (i = 1; i < ncand; i++) {
-        who(b, cand[i], council_ai_vote(cand[i]));
         text(1, y, race_info[cand[i]].name, PAL_UI);
         text(10, y, ">", PAL_DIM);
+        if (human_peer(cand[i])) { text_w(11, y, "HUMAN", 9, PAL_DIM); y++; continue; }
+        who(b, cand[i], council_ai_vote(cand[i]));
         text_w(11, y, b, 9, council_ai_vote(cand[i]) == g.player ? PAL_GREEN : PAL_UI);
         y++;
     }
@@ -44,7 +45,7 @@ static void draw_cand(uint8_t i)
 
 static void draw_hint(void)
 {
-    uint8_t w = council_winner(cand[sel]);
+    uint8_t w = mp_on ? 0xFF : council_winner(cand[sel]);
     char b[24];
     if (w == 0xFF) { text_w(0, 16, "NO LEADER YET", 20, PAL_DIM); return; }
     if (w == g.player) strcpy(b, "YOU WOULD RULE ALL!");
@@ -86,7 +87,10 @@ uint8_t council_update(uint8_t keys, uint8_t pressed) BANKED
 
     if (pressed & J_A) {
         char b[24];
-        w = council_winner(cand[sel]);
+        if (mp_on) {
+            text_w(0, 16, "WAITING FOR PLAYER", 20, PAL_DIM);
+            w = mp_council(cand[sel]);
+        } else w = council_winner(cand[sel]);
         fill(0, 8, SCREEN_W, 9, T_BLANK, PAL_UI);
         done = 1;
         if (w == 0xFF) {

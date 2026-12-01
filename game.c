@@ -659,9 +659,12 @@ static void snap(BSnap *b, const Side *s, uint16_t full)
 /* One fight at `sys` between a and b. When a is the player it is recorded for the battle scenes and the war record. */
 static void fight(uint8_t sys, uint8_t a, uint8_t b)
 {
-    uint8_t r, p_before, h_before, human = (uint8_t)(a == g.player), first, pb, hb;
+    uint8_t r, p_before, h_before, human, hum2, first, pb, hb;
     Battle *bt;
     uint16_t pfull, hfull, bp, ep, bh, eh;
+    if (mp_on && b == mp_peer && a != g.player) { r = a; a = b; b = r; }      /* the second human is always "you" in his own record */
+    human = (uint8_t)(a == g.player);
+    hum2 = (uint8_t)(mp_on && a == mp_peer && a != g.player);
     merge_idle(sys, a);
     merge_idle(sys, b);
     load_side(&SP, sys, a);
@@ -670,7 +673,9 @@ static void fight(uint8_t sys, uint8_t a, uint8_t b)
     if (!side_can_hurt(&SP) && !side_can_hurt(&SH)) return;
     p_before = side_ships(&SP);
     h_before = side_ships(&SH);
-    bt = (human && n_battles < MAX_BATTLES) ? &battles[n_battles] : 0;
+    bt = 0;
+    if (human && n_battles < MAX_BATTLES) bt = &battles[n_battles];
+    else if (hum2 && mp_buf[0] < MP_NBAT) bt = &((Battle *)(mp_buf + 1))[mp_buf[0]];      /* kept for the other player's replay */
     pfull = side_full(&SP);
     hfull = side_full(&SH);
     if (bt) {
@@ -707,6 +712,10 @@ static void fight(uint8_t sys, uint8_t a, uint8_t b)
         g.stats.ships_killed = (uint16_t)(g.stats.ships_killed + h_before - side_ships(&SH));
         g.stats.ships_lost = (uint16_t)(g.stats.ships_lost + p_before - side_ships(&SP));
     }
+    if (hum2) {
+        gp.stats.ships_killed = (uint16_t)(gp.stats.ships_killed + h_before - side_ships(&SH));
+        gp.stats.ships_lost = (uint16_t)(gp.stats.ships_lost + p_before - side_ships(&SP));
+    }
     store_side(&SP, sys, a);
     store_side(&SH, sys, b);
     if (human) {
@@ -717,7 +726,7 @@ static void fight(uint8_t sys, uint8_t a, uint8_t b)
     }
     if (bt) {
         bt->result = (!side_pool(&SH) && side_pool(&SP)) ? 1 : (!side_pool(&SP) && side_pool(&SH)) ? 2 : 0;
-        n_battles++;
+        if (hum2) mp_buf[0]++; else n_battles++;
     }
 }
 
@@ -725,6 +734,7 @@ void resolve_battles(void) BANKED
 {
     uint8_t sys, a, b, i, here[MAX_SYSTEMS];      /* here[]: which empires have anything in each system */
     n_battles = 0;
+    if (mp_on) mp_buf[0] = 0;
     memset(here, 0, sizeof here);
     for (i = 0; i < MAX_FLEETS; i++) {
         Fleet *f = &g.fleets[i];

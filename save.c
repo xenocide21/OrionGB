@@ -4,17 +4,18 @@
 
 /*
  * Save data lives in cartridge SRAM (MBC5 + RAM + battery, 8 KB):
- *   0xA000  game block    "OG12" + checksum(2) + Game struct
- *   0xBF00  options block "OPT1" + checksum(2) + Options struct
+ *   0xA000  game block    "OG12" + save_checksum(2) + Game struct
+ *   0xBF00  options block "OPT1" + save_checksum(2) + Options struct
  * Bump the magic when the Game struct changes so old saves are ignored.
  */
 #define GAME_BASE ((uint8_t *)0xA000)
 #define OPT_BASE  ((uint8_t *)0xBF00)
+#define MP_BASE   ((uint8_t *)0xB800)     /* link game extras (host only), tied to the game block by its checksum */
 
 static const uint8_t GAME_MAGIC[4] = { 'O', 'G', '1', '2' };
 static const uint8_t OPT_MAGIC[4]  = { 'O', 'P', 'T', '1' };
 
-static uint16_t checksum(const uint8_t *p, uint16_t n)
+uint16_t save_checksum(const uint8_t *p, uint16_t n)
 {
     uint16_t s = 0x1234;
     while (n--) {
@@ -33,13 +34,13 @@ static uint8_t block_valid(const uint8_t *base, const uint8_t *magic, uint16_t l
         if (base[i] != magic[i]) return 0;
     }
     stored = (uint16_t)(base[4] | ((uint16_t)base[5] << 8));
-    return checksum(base + 6, len) == stored;
+    return save_checksum(base + 6, len) == stored;
 }
 
 static void block_write(uint8_t *base, const uint8_t *magic, const void *data, uint16_t len)
 {
     uint8_t i;
-    uint16_t c = checksum((const uint8_t *)data, len);
+    uint16_t c = save_checksum((const uint8_t *)data, len);
     for (i = 0; i < 4; i++) base[i] = magic[i];
     base[4] = (uint8_t)(c & 0xFF);
     base[5] = (uint8_t)(c >> 8);
@@ -84,6 +85,7 @@ void erase_save(void)
     SWITCH_RAM(0);
     GAME_BASE[0] = 0;
     GAME_BASE[1] = 0;
+    MP_BASE[0] = 0;
     DISABLE_RAM;
 }
 

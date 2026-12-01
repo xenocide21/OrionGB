@@ -100,9 +100,9 @@ uint8_t title_update(uint8_t keys, uint8_t pressed) BANKED
     }
 
     if (pressed & (J_A | J_START)) {
-        if (sel == 0) { mp_pending = 0; return SCR_RACE; }
+        if (sel == 0) { mp_pending = 0; mp_lost = 0; return SCR_RACE; }
         if (sel == 1) {
-            if (load_game()) { mp_on = 0; mp_peer = 0xFF; fx_refresh(); map_build(); return SCR_GALAXY; }
+            if (load_game()) { mp_on = 0; mp_peer = 0xFF; mp_lost = 0; fx_refresh(); map_build(); return SCR_GALAXY; }
             text(1, 15, "SAVE UNREADABLE", PAL_RED);
             has_save = 0;
             sel = 0;

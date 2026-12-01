@@ -294,7 +294,7 @@ static void do_end_turn(void)
     }
     draw_panel();
     ships_draw();
-    if (opt.autosave && !mp_on) save_game();
+    if (opt.autosave && !mp_lost && (!mp_on || link_role == LINK_HOST)) { save_game(); if (mp_on) mp_save(); }
     if (ev_text[0]) {
         say(ev_text);
         return;
@@ -336,7 +336,12 @@ static uint8_t menu_update(uint8_t pressed)
         case 3: close_menu(); return SCR_DESIGN;
         case 4: close_menu(); return SCR_DIPLO;
         case 5: close_menu(); do_end_turn(); return after_turn();
-        case 6: close_menu(); save_game(); say("GAME SAVED"); break;
+        case 6:
+            close_menu();
+            if (mp_on && link_role == LINK_GUEST) say("THE HOST SAVES");
+            else if (mp_lost) say("LINK LOST: NOT SAVED");
+            else { save_game(); if (mp_on) mp_save(); say("GAME SAVED"); }
+            break;
         case 7: close_menu(); return SCR_STARMAP;
         case 8: close_menu(); return SCR_TITLE;
         }

@@ -7,12 +7,17 @@
 /* Link play screen: choose HOST or JOIN, connect, then run a self test of the cable. */
 
 static uint8_t sel;
-static const char *const items[3] = { "HOST A GAME", "JOIN A GAME", "SPEED:" };
+static const char *const items[4] = { "HOST A GAME", "JOIN A GAME", "SPEED:", "RESUME LINK GAME" };
+#define MP_LEN (3 + sizeof(Persp) + sizeof mp_des + 5 * sizeof(HOffer))
+static uint8_t mp_load(void);
+static uint8_t mpsave_ok(uint16_t n);
+static uint8_t has_mp, mp_resuming;          /* a link save exists / the host is resuming it */
+#define NITEM (has_mp ? 4 : 3)
 
 static void draw_menu(void)
 {
     uint8_t i;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < NITEM; i++) {
         uint8_t y = (uint8_t)(5 + i * 2);
         uint8_t pal = (i == sel) ? PAL_HILITE : PAL_UI;
         fill(0, y, SCREEN_W, 1, T_BLANK, pal);
@@ -26,15 +31,16 @@ void link_screen_enter(void) BANKED
 {
     sel = 0; mp_pending = 0;
     link_role = LINK_NONE;
+    has_mp = mpsave_ok(MP_LEN);
     header("LINK PLAY", 0);
     text(1, 2, "TWO BOYS, ONE CABLE", PAL_DIM);
     draw_menu();
-    text(1, 12, "FAST NEEDS TWO GBC AND", PAL_DIM);
-    text(1, 13, "BOTH SIDES THE SAME.", PAL_DIM);
+    text(1, 13, "FAST NEEDS TWO GBC AND", PAL_DIM);
+    text(1, 14, "BOTH SIDES THE SAME.", PAL_DIM);
     footer("+:CHOOSE A:GO B:BACK");
 }
 
-uint8_t mp_on, mp_peer = 0xFF, mp_pending;
+uint8_t mp_on, mp_peer = 0xFF, mp_pending, mp_lost;
 Design mp_des[NUM_SHIPS];
 Persp gp;
 HOffer ho_out, ho_in;
@@ -42,7 +48,8 @@ uint8_t ho_reply;
 static HOffer pend_h, pend_g, gout;           /* offers waiting for the host / the guest to answer; the guest's new offer */
 static uint8_t greply;
 uint8_t mp_turns;                                  /* completed link turns (test hook) */
-static uint8_t mbuf[sizeof(Design) * NUM_SHIPS];   /* one order record at a time */
+uint8_t mp_buf[sizeof(Design) * NUM_SHIPS];   /* one order record at a time */
+#define mbuf mp_buf
 
 static void status(const char *a, const char *b, uint8_t pal)
 {
@@ -69,6 +76,8 @@ static void frame(const char *a, const char *b, uint8_t pal)
 }
 
 static uint8_t sw(const uint8_t *o, uint16_t ol, uint8_t *i, uint16_t im);
+static uint8_t mp_deal(uint8_t resume);
+static void swap_des(void);
 
 static void pause(uint8_t frames) { while (frames--) wait_vbl_done(); }
 
@@ -98,16 +107,29 @@ static uint8_t dice(void)
 /* Connect, roll for the first pick, and (when I lost) wait for the winner's pick.  Returns the next screen. */
 uint8_t mp_begin(uint8_t role) BANKED
 {
-    uint8_t d, race;
+    uint8_t d, race, rs = (uint8_t)(role == LINK_HOST && mp_resuming), mode = 0;
     uint16_t got = 0;
 
-    mp_on = 0; mp_peer = 0xFF; mp_taken = 0; mp_second = 0;
+    mp_resuming = 0; mp_lost = 0;
+    mp_on = 0; mp_taken = 0; mp_second = 0;
+    if (!rs) mp_peer = 0xFF;
     if (role == LINK_HOST) frame("WAITING FOR GUEST...", "ON THE OTHER GAME BOY:", PAL_GOLD), text(1, 9, "LINK PLAY, JOIN A GAME", PAL_DIM);
     else frame("WAITING FOR HOST...", "HOST: LINK PLAY, HOST", PAL_GOLD);
     if (!link_connect(role)) return SCR_LINK;
+    link_patience = 0;
+    if (!link_swap(&rs, 1, &mode, 1, &got) || got != 1) { link_patience = 60; link_role = LINK_NONE; return SCR_LINK; }   /* the host says: new game or resume */
+    if (role == LINK_HOST) mode = rs;
+    if (mode) {
+        if (role == LINK_GUEST) return mp_guest_wait();
+        if (!mp_deal(1)) return SCR_LINK;
+        g.council = 0;
+        fx_refresh();
+        map_build();
+        begin();
+        return SCR_GALAXY;
+    }
     fill(0, 4, SCREEN_W, 11, T_BLANK, PAL_UI);
     text(1, 5, "ROLL FOR FIRST PICK", PAL_UI);
-    link_patience = 0;
     d = dice();
     if (d == 2) { link_patience = 60; link_role = LINK_NONE; return SCR_LINK; }
     if (d) { mp_pending = 1; link_patience = 60; return SCR_RACE; }
@@ -140,23 +162,33 @@ fail:
     return SCR_LINK;
 }
 
+/* Host: send the guest the galaxy (new: as it is dealt; resume: as the guest saw it).  1 = sent. */
+static uint8_t mp_deal(uint8_t resume)
+{
+    uint8_t hdr[3], ok;
+    uint16_t got;
+
+    link_patience = 0;
+    hdr[0] = mp_peer; hdr[1] = g.player; hdr[2] = resume;
+    if (resume) { frame("RESUMING THE GAME...", 0, PAL_GOLD); gp.rel[g.player] = g.races[mp_peer].rel; persp_swap(); swap_des(); }
+    ok = link_swap(hdr, 3, hdr, 0, &got) && link_swap((const uint8_t *)&g, sizeof g, hdr, 0, &got);
+    if (resume) { swap_des(); persp_swap(); }
+    link_patience = 60;
+    if (!ok) { status("LINK LOST", 0, PAL_RED); mp_peer = 0xFF; link_role = LINK_NONE; return 0; }
+    return 1;
+}
+
 /* Host: the setup is done, deal the galaxy.  1 = started. */
 uint8_t mp_host_start(void) BANKED
 {
-    uint8_t hdr[2];
-    uint16_t got;
+    uint8_t i;
 
     frame("DEALING THE GALAXY...", 0, PAL_GOLD);
-    link_patience = 0;
     game_new(ng.race);
     memset(&gp, 0, sizeof gp);                          /* the guest starts out knowing nobody, like the host */
-    for (hdr[0] = 0; hdr[0] < NUM_RACES; hdr[0]++) { gp.rel[hdr[0]] = REL_NEUTRAL; gp.att[hdr[0]] = g.races[hdr[0]].attitude; }
+    for (i = 0; i < NUM_RACES; i++) { gp.rel[i] = REL_NEUTRAL; gp.att[i] = g.races[i].attitude; }
     gp.enc_kind = ENC_NONE;
-    hdr[0] = mp_peer; hdr[1] = ng.race;
-    if (!link_swap(hdr, 2, hdr, 0, &got) || !link_swap((const uint8_t *)&g, sizeof g, hdr, 0, &got)) {
-        link_patience = 60; status("LINK LOST", 0, PAL_RED); mp_peer = 0xFF; link_role = LINK_NONE; return 0;
-    }
-    link_patience = 60;
+    if (!mp_deal(0)) return 0;
     begin();
     return 1;
 }
@@ -164,19 +196,20 @@ uint8_t mp_host_start(void) BANKED
 /* Guest: wait while the host sets up, then receive the galaxy.  Returns the next screen. */
 uint8_t mp_guest_wait(void) BANKED
 {
-    uint8_t hdr[2];
+    uint8_t hdr[3];
     uint16_t got = 0;
 
     frame("HOST IS SETTING UP", "THE GALAXY...", PAL_GOLD);
     link_patience = 0;
-    if (!link_swap(hdr, 0, hdr, 2, &got) || got != 2 || hdr[0] >= NUM_RACES) goto fail;
+    mp_lost = 0;
+    if (!link_swap(hdr, 0, hdr, 3, &got) || got != 3 || hdr[0] >= NUM_RACES) goto fail;
     status("RECEIVING GALAXY...", 0, PAL_GOLD);
     if (!link_swap(hdr, 0, (uint8_t *)&g, sizeof g, &got) || got != sizeof g) goto fail;
     link_patience = 60;
     /* the host's Game arrives with the host as the player: turn it around */
     mp_peer = g.player;
     g.player = hdr[0];
-    design_set_defaults();
+    if (!hdr[2]) design_set_defaults();                 /* (a resumed game brings the guest's own designs) */
     memset(&ord, 0, sizeof ord);
     ev_text[0] = 0;
     fx_refresh();
@@ -194,11 +227,16 @@ uint8_t link_screen_update(uint8_t keys, uint8_t pressed) BANKED
     uint8_t old = sel;
     (void)keys;
     if (pressed & J_B) return SCR_TITLE;
-    if (pressed & J_UP)   sel = (uint8_t)(sel ? sel - 1 : 2);
-    if (pressed & J_DOWN) sel = (uint8_t)(sel < 2 ? sel + 1 : 0);
+    if (pressed & J_UP)   sel = (uint8_t)(sel ? sel - 1 : NITEM - 1);
+    if (pressed & J_DOWN) sel = (uint8_t)(sel < NITEM - 1 ? sel + 1 : 0);
     if (sel == 2 && (pressed & (J_LEFT | J_RIGHT | J_A))) { link_fast ^= 1; old = 99; }
     if (sel != old) draw_menu();
-    if ((pressed & (J_A | J_START)) && sel < 2) {
+    if ((pressed & (J_A | J_START)) && sel != 2) {
+        if (sel == 3) {                                  /* host: carry on with the saved link game */
+            if (!mp_load()) { text(1, 12, "SAVE UNREADABLE", PAL_RED); has_mp = 0; sel = 0; draw_menu(); return SCR_STAY; }
+            mp_resuming = 1;
+            return mp_begin(LINK_HOST);
+        }
         return mp_begin(sel == 0 ? LINK_HOST : LINK_GUEST);
     }
     return SCR_STAY;
@@ -217,7 +255,8 @@ static uint8_t sw(const uint8_t *o, uint16_t ol, uint8_t *i, uint16_t im)
 
 static void lost(void)
 {
-    mp_on = 0; link_role = LINK_NONE;
+    mp_on = 0; link_role = LINK_NONE; mp_lost = 1;
+    ai_designs_refresh();                                    /* the other empire carries on under the AI */
     strcpy(ev_text, "LINK LOST");
 }
 
@@ -348,23 +387,29 @@ static uint8_t send_orders(void)
     return 1;
 }
 
+/* (SDCC loses the destination register when memcpy follows a compare with a global: copy through a function) */
+static void put(void *d, const uint8_t *src, uint8_t n) { memcpy(d, src, n); }
+
 static uint8_t take_orders(void)
 {
     uint8_t i, k, hdr[2], np, nf;
     uint16_t got;
-    RaceState *rs = &g.races[mp_peer];
+    Planet *pl;
+    Fleet *fl;
+    uint8_t pe = mp_peer;
+    RaceState *rs = &g.races[pe];
     if (!link_swap(0, 0, hdr, 2, &got) || got != 2) return 0;
     np = hdr[0]; nf = hdr[1];
     for (i = 0; i < MAX_FLEETS; i++) if (g.fleets[i].owner == mp_peer) g.fleets[i].owner = NO_OWNER;
     for (k = 0; k < np; k++) {
         if (!link_swap(0, 0, mbuf, sizeof mbuf, &got) || got != 1 + sizeof(Planet)) return 0;
         i = mbuf[0];
-        if (i < NUM_SYSTEMS && g.planets[i].owner == mp_peer) memcpy(&g.planets[i], mbuf + 1, sizeof(Planet));
+        if (i < NUM_SYSTEMS) { pl = &g.planets[i]; if (pl->owner == pe) put(pl, mbuf + 1, sizeof(Planet)); }
     }
     for (k = 0; k < nf; k++) {
         if (!link_swap(0, 0, mbuf, sizeof mbuf, &got) || got != 1 + sizeof(Fleet)) return 0;
         i = mbuf[0];
-        if (i < MAX_FLEETS && g.fleets[i].owner == NO_OWNER && ((Fleet *)(mbuf + 1))->owner == mp_peer) memcpy(&g.fleets[i], mbuf + 1, sizeof(Fleet));
+        if (i < MAX_FLEETS) { fl = &g.fleets[i]; if (fl->owner == NO_OWNER && mbuf[1] == pe) put(fl, mbuf + 1, sizeof(Fleet)); }
     }
     if (!link_swap(0, 0, mbuf, sizeof mbuf, &got) || got != sizeof(RaceState)) return 0;
     rs->credits = ((RaceState *)mbuf)->credits;
@@ -407,6 +452,8 @@ void mp_turn(void) BANKED
         swap_des();
         persp_swap();
         if (got) got = sw((const uint8_t *)&pend_g, sizeof(HOffer), 0, 0);
+        if (got) got = sw(mp_buf, (uint16_t)(1 + mp_buf[0] * sizeof(Battle)), 0, 0);     /* the guest's fights, for his replays */
+        if (g.council && !(systems_owned(g.player) && systems_owned(mp_peer))) g.council = 0;
         if (!got) { link_patience = 60; lost(); return; }
     } else {
         if (!send_orders()) { link_patience = 60; lost(); return; }
@@ -414,10 +461,117 @@ void mp_turn(void) BANKED
         g.player = me; g.sel = sel;
         if (!link_swap(0, 0, mbuf, sizeof mbuf, &got) || got != sizeof(HOffer)) { link_patience = 60; lost(); return; }
         memcpy(&ho_in, mbuf, sizeof(HOffer));
-        g.council = 0;
+        if (!link_swap(0, 0, mbuf, sizeof mbuf, &got) || got != (uint16_t)(1 + mbuf[0] * sizeof(Battle)) || mbuf[0] > MP_NBAT) { link_patience = 60; lost(); return; }
+        n_battles = mbuf[0];
+        memcpy(battles, mbuf + 1, n_battles * sizeof(Battle));
+        g.council = (uint8_t)(g.win != WIN_CONQUEST && (g.turn % COUNCIL_EVERY) == 0 && systems_owned(me) && systems_owned(mp_peer));
         ev_text[0] = 0;
         fx_refresh();
     }
     link_patience = 60;
     mp_turns++;
+}
+
+/* ---- The Supreme Leader vote with two humans ------------------------------------------------------------
+ * Both humans vote; a leader needs both of them and every living AI empire (the AIs weigh each human on their own
+ * terms). The host judges and tells the guest. */
+uint8_t mp_council(uint8_t v) BANKED
+{
+    uint8_t o = 0xFF, w = 0xFF, t;
+    uint16_t got;
+    link_patience = 0;
+    if (link_role == LINK_HOST) {
+        if (!link_swap(&v, 1, &o, 1, &got) || got != 1) goto fail;
+        if (v == o && v < NUM_RACES) {
+            if (v == mp_peer) {                          /* the guest as candidate: the AIs are asked from his side */
+                gp.rel[g.player] = g.races[mp_peer].rel;
+                persp_swap();
+                t = g.player; g.player = mp_peer; mp_peer = t;
+                w = council_winner(g.player);
+                t = g.player; g.player = mp_peer; mp_peer = t;
+                persp_swap();
+            } else w = council_winner(v);
+        }
+        if (!link_swap(&w, 1, &o, 1, &got)) goto fail;
+    } else {
+        if (!link_swap(&v, 1, &o, 1, &got) || got != 1) goto fail;
+        if (!link_swap(&o, 0, &w, 1, &got) || got != 1) goto fail;
+    }
+    link_patience = 60;
+    return w;
+fail:
+    link_patience = 60;
+    lost();
+    return 0xFF;
+}
+
+
+/* ---- Link game extras in cartridge SRAM (0xB800), tied to the game block (0xA000) by its checksum ---------- */
+#define GAMEB ((uint8_t *)0xA000)
+#define MPB   ((uint8_t *)0xB800)
+static const uint8_t mp_magic[4] = { 'O', 'M', 'P', '1' };
+
+static void mpsave_put(uint16_t off, const void *p, uint16_t n)
+{
+    ENABLE_RAM; SWITCH_RAM(0);
+    memcpy(MPB + 8 + off, p, n);
+    DISABLE_RAM;
+}
+
+static void mpsave_get(uint16_t off, void *p, uint16_t n)
+{
+    ENABLE_RAM; SWITCH_RAM(0);
+    memcpy(p, MPB + 8 + off, n);
+    DISABLE_RAM;
+}
+
+static void mpsave_seal(uint16_t n)
+{
+    uint16_t c;
+    uint8_t i;
+    ENABLE_RAM; SWITCH_RAM(0);
+    MPB[6] = GAMEB[4]; MPB[7] = GAMEB[5];
+    c = save_checksum(MPB + 6, (uint16_t)(n + 2));
+    for (i = 0; i < 4; i++) MPB[i] = mp_magic[i];
+    MPB[4] = (uint8_t)(c & 0xFF); MPB[5] = (uint8_t)(c >> 8);
+    DISABLE_RAM;
+}
+
+static uint8_t mpsave_ok(uint16_t n)
+{
+    uint8_t ok = 0, i;
+    if (!save_exists()) return 0;
+    ENABLE_RAM; SWITCH_RAM(0);
+    for (i = 0; i < 4 && MPB[i] == mp_magic[i]; i++) ;
+    if (i == 4 && MPB[6] == GAMEB[4] && MPB[7] == GAMEB[5]
+        && save_checksum(MPB + 6, (uint16_t)(n + 2)) == (uint16_t)(MPB[4] | ((uint16_t)MPB[5] << 8))) ok = 1;
+    DISABLE_RAM;
+    return ok;
+}
+
+/* ---- Saving a link game (host only) -------------------------------------------------------------------
+ * The Game goes in the normal slot (host's point of view); this adds what only the host knows about the guest. */
+static uint16_t mpo;
+static void mp_put(const void *p, uint16_t n) { mpsave_put(mpo, p, n); mpo = (uint16_t)(mpo + n); }
+static void mp_get(void *p, uint16_t n) { mpsave_get(mpo, p, n); mpo = (uint16_t)(mpo + n); }
+
+void mp_save(void) BANKED
+{
+    mpo = 0;
+    mp_put(&mp_peer, 1); mp_put(&greply, 1); mp_put(&ho_reply, 1);
+    mp_put(&gp, sizeof gp); mp_put(mp_des, sizeof mp_des);
+    mp_put(&pend_h, sizeof(HOffer)); mp_put(&pend_g, sizeof(HOffer)); mp_put(&gout, sizeof(HOffer));
+    mp_put(&ho_in, sizeof(HOffer)); mp_put(&ho_out, sizeof(HOffer));
+    mpsave_seal(MP_LEN);
+}
+
+static uint8_t mp_load(void)
+{
+    if (!mpsave_ok(MP_LEN) || !load_game()) return 0;
+    mpo = 0;
+    mp_get(&mp_peer, 1); mp_get(&greply, 1); mp_get(&ho_reply, 1);
+    mp_get(&gp, sizeof gp); mp_get(mp_des, sizeof mp_des);
+    mp_get(&pend_h, sizeof(HOffer)); mp_get(&pend_g, sizeof(HOffer)); mp_get(&gout, sizeof(HOffer));
+    mp_get(&ho_in, sizeof(HOffer)); mp_get(&ho_out, sizeof(HOffer));
+    return mp_peer < NUM_RACES;
 }

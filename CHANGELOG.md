@@ -1,5 +1,14 @@
 # Orion GB changelog
 
+## 1.4 dev2
+- FIXED (important): the host never applied the guest's planet changes and a compiler bug scribbled a planet record over
+  memory next to the text settings, which made all text vanish on the host after the first turn. dev1 host was broken.
+- Council vote counts both humans: both vote, a leader needs both humans plus every AI empire.
+- Battle replays for the guest (up to 2 fights per turn).
+- Link games autosave on the host (and SAVE in the menu). LINK PLAY > RESUME LINK GAME on the host, JOIN A GAME on the
+  guest, carries on from the last finished turn. If the link drops the other empire goes to the AI and autosave pauses
+  so the link save stays intact.
+
 ## 1.4 dev1 (Game Boy Color, link cable play - work in progress)
 - LINK PLAY on the title screen: two players, one on each Game Boy (or two emulators with a network link cable).
 - Both players connect, roll a d20 (ties reroll); the winner picks a race first, the other picks from the rest.
